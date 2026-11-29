@@ -336,4 +336,84 @@ describe('branches of a live project', () => {
     await la.stop();
     await lb.stop();
   }, 60_000);
+
+  it('opens on the second device with a hole and its screw, built, in good time', async () => {
+    const alice = await person();
+    const bob = await person();
+    const vault = await alice.vaults.create('Werkstatt');
+    await alice.vaults.share(vault, bob.conn.identity.userId, 'writer');
+    const bobVault = (await bob.vaults.list()).find((v) => v.id === vault.id);
+    if (bobVault === undefined) throw new Error('bob is not in the vault');
+    const a = device(alice.conn, vault);
+    const b = device(bob.conn, bobVault);
+
+    // What the parts library adds: a counterbored hole in the top face and a screw sunk into it.
+    await a.store.create('doc-1', 'Bracket');
+    const first = await a.open('doc-1');
+    await first.apply([
+      ...box(1, 0, 0),
+      {
+        op: 'addFeature',
+        id: 'hole-1',
+        type: 'hole',
+        name: 'Hole',
+        index: 2,
+        params: {
+          faces: ['F:extrude-1:end'],
+          x: 10,
+          y: 10,
+          diameter: 5.5,
+          style: 'counterbore',
+          headDiameter: 9.5,
+          headDepth: 5,
+        },
+      },
+      {
+        op: 'addFeature',
+        id: 'fastener-1',
+        type: 'fastener',
+        name: 'M5 Socket head screw',
+        index: 3,
+        params: {
+          kind: 'socket-head',
+          size: 'M5',
+          length: 16,
+          plane: 'XY',
+          placement: JSON.stringify({
+            normal: { x: 0, y: 0, z: 1 },
+            origin: { x: 10, y: 10, z: 5 },
+          }),
+        },
+      },
+    ]);
+    const built = await first.rebuild();
+    expect([...built.statuses.values()].every((s) => s.state === 'ok')).toBe(true);
+    const { project, localId } = await shareLocal(
+      a.ws,
+      a.channel,
+      a.store,
+      a.links,
+      vault.id,
+      'doc-1',
+    );
+
+    await download(await b.channel(project), b.ws, b.store, b.links, {
+      vault: vault.id,
+      project,
+      readOnly: false,
+    });
+    const started = Date.now();
+    const sb = await b.open(localId);
+    const view = await sb.rebuild();
+    const took = Date.now() - started;
+    const problems = [...view.statuses.entries()].filter(([, s]) => s.state !== 'ok');
+    expect(problems).toEqual([]);
+    expect(sb.document.features.find((f) => f.id === 'hole-1')?.params.faces).toEqual([
+      'F:extrude-1:end',
+    ]);
+    // Alice built the same in a moment; the second device must not take much longer.
+    expect(took).toBeLessThan(20_000);
+    const lb = await goLive(b, sb, project);
+    await lb.stop();
+  }, 60_000);
 });

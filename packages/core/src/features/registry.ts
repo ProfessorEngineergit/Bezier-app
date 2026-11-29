@@ -6,7 +6,7 @@
 import type { EvolutionData, GeometryKernel, KernelResult, Profile, ShapeId } from '@bezier/kernel';
 import type { PlaneBasis } from '../rebuild/plane.js';
 import type { StableRef } from '../stable-ref.js';
-import { canonicalise, type ParamsOf, type ParamsSpec, validateParams } from './params.js';
+import { canonicalise, type ParamsOf, type ParamsSpec, refText, validateParams } from './params.js';
 
 export type FeatureId = string;
 
@@ -110,6 +110,31 @@ export function listFeatures(): readonly FeatureDefinition[] {
 /** Test-only. */
 export function clearRegistryForTesting(): void {
   definitions.clear();
+}
+
+/**
+ * Parameters as a document keeps them: face and edge references as text. A reference in its parsed
+ * form, from code that forgot to format it or a file an earlier version wrote, is turned back into
+ * text; one that cannot be read is left for the rebuild to report.
+ */
+export function storedParams(type: string, raw: Record<string, unknown>): Record<string, unknown> {
+  const spec = definitions.get(type)?.params ?? {};
+  let params = raw;
+  for (const [key, entry] of Object.entries(spec)) {
+    const value = raw[key];
+    if (entry.kind !== 'geometryRefs' || !Array.isArray(value)) continue;
+    if (value.every((ref) => typeof ref === 'string')) continue;
+    params = { ...params, [key]: value.map(textOrAsIs) };
+  }
+  return params;
+}
+
+function textOrAsIs(ref: unknown): unknown {
+  try {
+    return refText(ref);
+  } catch {
+    return ref;
+  }
 }
 
 /**

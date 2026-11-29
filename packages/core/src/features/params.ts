@@ -223,8 +223,10 @@ function checkOne(
     case 'geometryRefs': {
       if (!Array.isArray(value)) return { message: `${spec.label} must be a list.` };
       try {
-        // Stored as text; parsing also checks the reference is well formed.
-        return { value: value.map((entry) => parseRef(String(entry))) };
+        // Stored as text; parsing also checks the reference is well formed. Earlier versions could
+        // store the parsed form after a project file was read (a shared project, a branch, a
+        // backup); it is read through its text so those projects open again.
+        return { value: value.map((entry) => parseRef(refText(entry))) };
       } catch {
         return { message: `${spec.label} contains a reference that could not be read.` };
       }
@@ -233,6 +235,16 @@ function checkOne(
     default:
       return { message: `Unknown parameter kind for ${key}.` };
   }
+}
+
+/** A stored reference as its text form: text as is, the parsed form written back out. */
+export function refText(entry: unknown): string {
+  if (typeof entry === 'string') return entry;
+  if (typeof entry === 'object' && entry !== null && 'kind' in entry) {
+    const text = formatRef(entry as StableRef);
+    if (typeof text === 'string') return text;
+  }
+  throw new Error('not a reference');
 }
 
 /**

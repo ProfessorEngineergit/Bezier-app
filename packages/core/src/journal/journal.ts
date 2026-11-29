@@ -4,6 +4,7 @@
  */
 
 import type { CadDocument } from '../document.js';
+import { storedParams } from '../features/registry.js';
 import type { FeatureRecord } from '../features/types.js';
 import type { Operation } from './operations.js';
 import { applyExpression, applyVariable, invertExpression, invertVariable } from './variables.js';
@@ -112,7 +113,8 @@ export function apply(document: CadDocument, op: Operation): ApplyResult {
         id: op.id,
         type: op.type,
         name: op.name,
-        params: op.params,
+        // References always as text, whoever wrote the operation.
+        params: storedParams(op.type, op.params),
         ...(op.expressions !== undefined && Object.keys(op.expressions).length > 0
           ? { expressions: op.expressions }
           : {}),
@@ -125,7 +127,10 @@ export function apply(document: CadDocument, op: Operation): ApplyResult {
     }
 
     case 'updateParams':
-      return mapFeature(document, op.id, (f) => ({ ...f, params: op.params }));
+      return mapFeature(document, op.id, (f) => ({
+        ...f,
+        params: storedParams(f.type, op.params),
+      }));
 
     case 'patchParams':
       return mapFeature(document, op.id, (f) => {
@@ -135,7 +140,7 @@ export function apply(document: CadDocument, op: Operation): ApplyResult {
           if (value === null) delete params[key];
           else params[key] = value;
         }
-        return { ...f, params };
+        return { ...f, params: storedParams(f.type, params) };
       });
 
     case 'renameFeature':

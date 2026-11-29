@@ -5,7 +5,7 @@ import {
   type SavedView,
   type Variant,
 } from './document.js';
-import { readParams } from './features/registry.js';
+import { readParams, storedParams } from './features/registry.js';
 import type { FeatureRecord, StepCamera } from './features/types.js';
 
 const record = (v: unknown): v is Record<string, unknown> =>
@@ -117,7 +117,7 @@ export function parseProjectFile(text: string): CadDocument {
       id: f.id,
       type: f.type,
       name: f.name,
-      params: result.params,
+      params: storedParams(f.type, f.params),
       ...(f.suppressed === undefined ? {} : { suppressed: f.suppressed }),
       // Only for playing the history back, so one that cannot be read is left out.
       ...(stepCamera(f.view) ? { view: f.view } : {}),
