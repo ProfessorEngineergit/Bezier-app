@@ -21,7 +21,7 @@ export function WikiRoot({ host, children }: { host: DocsHost; children: ReactNo
     [store],
   );
   return (
-    <WikiProvider editable={reaches(useChannel(), 'alpha')} host={host} source={source}>
+    <WikiProvider editable={reaches(useChannel(), 'beta')} host={host} source={source}>
       {children}
       <WikiOverlays />
     </WikiProvider>

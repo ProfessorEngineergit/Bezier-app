@@ -7,7 +7,7 @@
 
 import { type ChildProcess, execFileSync, spawn } from 'node:child_process';
 import type { Page } from '@playwright/test';
-import { onAlpha, openApp } from '../app.js';
+import { onBeta, openApp } from '../app.js';
 import { expect, test } from '../fixtures.js';
 
 const PORT = 18_960;
@@ -16,8 +16,8 @@ let server: ChildProcess;
 
 test.describe.configure({ mode: 'serial' });
 
-// Community is alpha-only.
-test.beforeEach(async ({ page }) => onAlpha(page));
+// Community is on the beta channel.
+test.beforeEach(async ({ page }) => onBeta(page));
 
 test.beforeAll(async () => {
   // The servers are TypeScript bundled by Vite; this runs the seeded development pair.

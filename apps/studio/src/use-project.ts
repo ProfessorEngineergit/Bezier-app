@@ -13,6 +13,7 @@ import {
   readStepInBackground,
   textKey,
 } from '@bezier/kernel';
+import { readMeshFile, writeMeshFile } from '@bezier/renderer';
 import { dxfToSketch, emptySketch, svgToSketch } from '@bezier/ui';
 import { type MutableRefObject, useCallback, useRef } from 'react';
 import { freeName } from './feature-names.js';
@@ -28,7 +29,7 @@ import { outlinesAsSketches } from './surface-sketches.js';
 import { cancelBuild } from './use-cancel-build.js';
 import type { TasksHandle } from './use-tasks.js';
 import { useTasks } from './use-tasks.js';
-import type { TransferHandle } from './use-transfer.js';
+import type { MeshImported, TransferHandle } from './use-transfer.js';
 import { useTransfer } from './use-transfer.js';
 
 export interface ProjectHandle {
@@ -52,6 +53,16 @@ interface ProjectDeps {
  * STEP files below this many characters are read by the project's own worker (see `importStep`).
  */
 const SMALL_STEP = 2_000_000;
+
+/** Above this many triangles a mesh stays a reference: sewing it into a body would take minutes. */
+const MESH_BODY_TRIANGLES = 50_000;
+
+/**
+ * A sewn mesh with more faces than this stays a reference. Measured: a 26,860-triangle OpenSCAD
+ * export keeps 11,410 faces after merging, writes 67 MB of STEP in 13 s, and that file inside the
+ * project stalls the app. A part drawn in CAD has hundreds.
+ */
+const MESH_BODY_FACES = 2_000;
 
 /** X offset that places a grounded STEP part beside existing content. */
 function asideOf(box: Bounds): number {
@@ -180,11 +191,9 @@ export function useProject({ run, lock, depsRef, onImageAdded }: ProjectDeps): P
     [run, depsRef],
   );
 
-  /** A mesh (STL, OBJ) as a reference to model against: drawn, not built. */
-  const importMesh = useCallback(
-    async (name: string, bytes: Uint8Array): Promise<string | null> => {
-      const read = readMesh(name, bytes);
-      if (!read.ok) return read.message;
+  /** A read mesh as a reference feature, set on the floor beside what is there. */
+  const asReference = useCallback(
+    async (name: string, read: Extract<ReturnType<typeof readMesh>, { ok: true }>) => {
       let bottom = Infinity;
       for (let i = 2; i < read.positions.length; i += 3)
         bottom = Math.min(bottom, read.positions[i] ?? 0);
@@ -214,9 +223,50 @@ export function useProject({ run, lock, depsRef, onImageAdded }: ProjectDeps): P
         refused = tried.refused;
         return tried.view;
       });
-      return refused;
+      return refused as string | null;
     },
     [run],
+  );
+
+  /**
+   * A mesh (STL, OBJ): a body when its triangles close, sewn and with its flat sides merged (the
+   * kernel's `importMesh`), so it can be cut, rounded and joined. Open or very large meshes come in
+   * as a reference to model against: drawn, not built.
+   */
+  const importMesh = useCallback(
+    async (name: string, bytes: Uint8Array): Promise<MeshImported> => {
+      const read = readMesh(name, bytes);
+      if (!read.ok) return { refused: read.message, body: false };
+      const kernel = depsRef.current?.kernel;
+      const triangles = read.positions.length / 9;
+      if (kernel !== undefined && triangles <= MESH_BODY_TRIANGLES) {
+        const stl = /\.stl$/i.test(name)
+          ? bytes
+          : await writeMeshFile(await readMeshFile('obj', bytes), 'stl');
+        const sewn = await kernel.importMesh(stl);
+        // Only a closed mesh has a volume; an open one stays a reference, not a surface or sketch.
+        const solid = sewn.ok ? await kernel.massProperties(sewn.value) : null;
+        const closed = solid?.ok === true && solid.value.volume > 1e-9;
+        const faces = sewn.ok && closed ? await kernel.describeFaces(sewn.value) : null;
+        const count = faces?.ok === true ? faces.value.length : Infinity;
+        const step =
+          sewn.ok && count <= MESH_BODY_FACES ? await kernel.exportStep(sewn.value) : null;
+        if (sewn.ok) await kernel.dispose(sewn.value);
+        if (step?.ok === true) {
+          const asBody = await importStep(name.replace(/\.(stl|obj)$/i, '.step'), step.value);
+          if (asBody === null) return { refused: null, body: true };
+        }
+        if (closed && Number.isFinite(count) && count > MESH_BODY_FACES) {
+          const why = `as a body it would have ${count.toLocaleString('en')} faces, too many to work with`;
+          return { refused: await asReference(name, read), body: false, why };
+        }
+      } else if (triangles > MESH_BODY_TRIANGLES) {
+        const why = `${Math.round(triangles).toLocaleString('en')} triangles are too many to sew into a body`;
+        return { refused: await asReference(name, read), body: false, why };
+      }
+      return { refused: await asReference(name, read), body: false };
+    },
+    [depsRef, importStep, asReference],
   );
 
   /** A DXF or SVG drawing as a new sketch on the XY plane. */

@@ -4,7 +4,7 @@
  */
 
 import type { Page } from '@playwright/test';
-import { onAlpha } from '../app.js';
+import { onBeta } from '../app.js';
 import { expect, test } from '../fixtures.js';
 
 const library = (page: Page) => page.getByRole('navigation', { name: 'Library' });
@@ -18,8 +18,8 @@ async function openWiki(page: Page): Promise<void> {
   await expect(page.getByRole('region', { name: 'Getting around' })).toBeVisible();
 }
 
-// Wiki editing and the Community page are alpha-only.
-test.beforeEach(async ({ page }) => onAlpha(page));
+// Wiki editing and the Community page are on the beta channel.
+test.beforeEach(async ({ page }) => onBeta(page));
 
 const search = (page: Page) => page.getByRole('dialog', { name: 'Search the wiki' });
 const floating = (page: Page) => page.getByRole('region', { name: 'Wiki', exact: true });

@@ -501,7 +501,10 @@ test('Voron: import, then move one part and time until it stands in its new plac
       // Fall back to the rail button if the key did nothing.
       await page.waitForTimeout(2000);
       if ((await page.getByRole('toolbar', { name: 'Move and rotate' }).count()) === 0) {
-        await page.locator('.rail--left button[title="Transform"]').click();
+        await page
+          .locator('.rail--left')
+          .getByRole('button', { name: 'Transform', exact: true })
+          .click();
         await page.waitForTimeout(1500);
         await page.getByText('Move/Rotate', { exact: false }).first().click();
       }

@@ -4,6 +4,7 @@ import type { DocumentInfo } from './boot.js';
 import { beginLoading, finishLoading, finishLoadingAfterPaint } from './boot-loader.js';
 import { saveAsProject } from './lesson-project.js';
 import { lastOpenTook, openFraction, rememberOpenTook } from './open-estimate.js';
+import { beginOpening, finishOpening } from './open-guard.js';
 import type { Said } from './said.js';
 import type { SessionDeps, SessionView } from './session.js';
 import { Session } from './session.js';
@@ -136,7 +137,14 @@ export function useDashboard(deps: Deps): DashboardHandle {
       (again === null ? traced('open', () => Session.open(id, d)) : Promise.resolve(again))
         .then(async (session) => {
           if (!current()) return;
-          const view = await session.rebuild();
+          // An earlier open of this project did not finish: open it without its last steps.
+          const back = beginOpening(id);
+          const count = session.document.features.length;
+          const at = back > 0 && count > 0 ? Math.max(0, count - back) : null;
+          const view = at === null ? await session.rebuild() : await session.rollBackTo(at);
+          finishOpening(id);
+          if (at !== null)
+            say(leftOut(session.document.features[at]?.name ?? 'a step', count - at));
           if (!current()) return;
           rememberOpenTook(id, performance.now() - began);
           sessionRef.current = session;
@@ -149,6 +157,8 @@ export function useDashboard(deps: Deps): DashboardHandle {
           setBusy(false);
         })
         .catch((error: unknown) => {
+          // Refused with a reason is not a crash: the next open is a normal one.
+          finishOpening(id);
           if (!current()) return;
           say(error instanceof Error ? error.message : String(error));
           setDashboardOpen(true);
@@ -169,6 +179,8 @@ export function useDashboard(deps: Deps): DashboardHandle {
   const cancelOpening = useCallback((): boolean => {
     if (opening === null) return false;
     request.current += 1;
+    // Given up on, not crashed: the next open of it is a normal one.
+    finishOpening(opening.id);
     // Stop the engine instead of letting it finish: reading a large project can take minutes, and
     // everything after Home (the next project, a card picture) would wait behind it. Its kept
     // projects (`session-keep.ts`) and rebuild cache go with it.
@@ -254,5 +266,17 @@ export function useDashboard(deps: Deps): DashboardHandle {
     cancelOpening,
     newDocument,
     deleteDocument,
+  };
+}
+
+/** What Nib says when a project opened without its last steps after a crash. */
+function leftOut(name: string, steps: number): Said {
+  return {
+    title:
+      steps === 1
+        ? 'This project is open without its last step'
+        : `This project is open without its last ${String(steps)} steps`,
+    detail: `Bezier closed while opening it last time. From “${name}” on, the steps are left out, not deleted: delete what is too heavy, or click the last step in History to try it again.`,
+    sticky: true,
   };
 }

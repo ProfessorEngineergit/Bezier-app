@@ -3,9 +3,11 @@
  * and closes from its button.
  */
 
-import { useCallback, useState } from 'react';
+import { type MutableRefObject, useCallback, useState } from 'react';
+import type { TasksHandle } from './use-tasks.js';
 
-export function useAnalysisPanels() {
+/** `tasks`: the strip and Nib, where the converter shows its work. */
+export function useAnalysisPanels(tasks: MutableRefObject<TasksHandle | null>) {
   const [converting, setConverting] = useState(false);
   const [walls, setWalls] = useState(false);
   const [exploded, setExploded] = useState(false);
@@ -26,6 +28,7 @@ export function useAnalysisPanels() {
     ],
     panels: {
       converting,
+      tasks,
       walls,
       exploded,
       onCloseConvert: () => setConverting(false),

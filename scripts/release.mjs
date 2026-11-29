@@ -5,7 +5,6 @@
  *   pnpm release --version 0.2.0  # set the version first, everywhere it lives
  *   pnpm release --skip-checks    # when `pnpm check` and `pnpm e2e` just ran
  *   pnpm release --all            # all three platforms, on GitHub's machines
- *   pnpm release --all --channel alpha   # the same, opening the alpha line (VITE_CHANNEL)
  *
  * Tauri only builds for the host platform. `--all` runs `.github/workflows/release.yml` on macOS,
  * Windows and Linux runners, which produces artifacts but no GitHub release.
@@ -153,7 +152,7 @@ if (flag('all')) {
   const repo = git('remote', 'get-url', remote)
     .replace(/^.*github\.com[:/]/, '')
     .replace(/\.git$/, '');
-  const channel = option('channel') ?? 'stable';
+  const channel = 'stable';
   run('gh', [
     'workflow',
     'run',
@@ -281,10 +280,12 @@ if (built.length === 0) {
 }
 const sums = [];
 for (const path of built) {
-  const target = join(out, basename(path));
+  // One DMG serves both kinds of Mac, so its name needs no "universal" (Tauri adds it).
+  const name = basename(path).replace(/_universal\.dmg$/, '.dmg');
+  const target = join(out, name);
   copyFileSync(path, target);
   const hash = createHash('sha256').update(readFileSync(target)).digest('hex');
-  sums.push(`${hash}  ${basename(path)}`);
+  sums.push(`${hash}  ${name}`);
 }
 writeFileSync(join(out, 'SHA256SUMS.txt'), `${sums.join('\n')}\n`);
 

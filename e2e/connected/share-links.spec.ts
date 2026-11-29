@@ -71,8 +71,19 @@ async function device(browser: Browser): Promise<Page> {
   return page;
 }
 
-/** What the page on bezier-cad.xyz does with a link: the app's address, the same fragment. */
+/** What the page on bezier-cad.xyz does with a link to look: the viewer's address, the same fragment. */
 const handOver = (link: string) => `/${link.slice(link.indexOf('#'))}`;
+
+/** What the desktop app does with a `bezier://` link: hands it to the window (`link.rs`). */
+async function inApp(page: Page, link: string): Promise<void> {
+  await page.goto('/');
+  await expect(page.locator('.library[data-loaded]')).toBeVisible();
+  await page.evaluate((text) => {
+    (window as unknown as { __bezierReceiveLink: (link: string) => void }).__bezierReceiveLink(
+      text,
+    );
+  }, link);
+}
 
 /** Johann's first share: the button, a name, his own server, then a link of the kind asked. */
 async function shareFirstTime(page: Page): Promise<void> {
@@ -115,9 +126,7 @@ test('one button shares, and the link brings Lena into the project', async ({ pa
   await page.getByRole('button', { name: 'Done' }).click();
 
   const lena = await device(browser);
-  await lena.goto(handOver(link));
-  // The secret leaves the address bar at once.
-  await expect.poll(() => lena.evaluate(() => window.location.hash)).toBe('');
+  await inApp(lena, link);
   const invite = lena.getByRole('dialog', { name: 'A shared project' });
   await expect(invite).toContainText('Johann invites you to “Untitled”');
   await invite.getByLabel('Your name').fill('Lena');
@@ -146,6 +155,15 @@ test('a link to look opens without an account, changes nothing, and ends when st
   await shared.getByTestId('open-shared-link').click();
   await expect(carol.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
   await expectSaid(carol, 'View only');
+  // In the browser it is the viewer: the model, and nothing to build with.
+  await expect(carol.locator('html')).toHaveAttribute('data-viewer', '');
+  // Only what looks at the model: section and measure, no tools to build with.
+  await expect(carol.getByRole('button', { name: 'Section View' })).toBeVisible();
+  await expect(carol.getByRole('button', { name: 'Measure' })).toBeVisible();
+  await expect(carol.getByRole('button', { name: 'Tools' })).toBeHidden();
+  await expect(carol.getByRole('button', { name: 'Items' })).toBeHidden();
+  await expect(carol.getByTestId('share-button')).toBeHidden();
+  await expect(carol.getByRole('link', { name: 'Get Bezier' })).toBeVisible();
   // Johann did not allow exports: the menu says so instead.
   await carol.getByRole('button', { name: 'Export' }).click();
   await expect(carol.getByText('has not allowed exporting it')).toBeVisible();
@@ -222,7 +240,7 @@ test('people let in by name are listed and one can be removed alone', async ({ p
   expect(link).toMatch(/#join=/);
 
   const dave = await device(browser);
-  await dave.goto(handOver(link));
+  await inApp(dave, link);
   const invite = dave.getByRole('dialog', { name: 'A shared project' });
   await expect(invite).toContainText('look at it and comment, with your name');
   await invite.getByLabel('Your name').fill('Dave');
@@ -247,4 +265,25 @@ test('people let in by name are listed and one can be removed alone', async ({ p
     'Dave',
   );
   await dave.context().close();
+});
+
+test('in the browser, a link to work on a project leads to the app', async ({ page, browser }) => {
+  await openApp(page);
+  await addBox(page);
+  await shareFirstTime(page);
+  const link = await makeLink(page, 'Can edit');
+
+  const someone = await device(browser);
+  await someone.goto(handOver(link));
+  // The secret leaves the address bar at once.
+  await expect.poll(() => someone.evaluate(() => window.location.hash)).toBe('');
+  const invite = someone.getByRole('dialog', { name: 'A shared project' });
+  await expect(invite).toContainText('happens in the Bezier app');
+  await expect(invite.getByRole('link', { name: 'Open in Bezier' })).toHaveAttribute(
+    'href',
+    /^bezier:\/\/open#join=/,
+  );
+  await expect(invite.getByRole('link', { name: 'Get Bezier' })).toBeVisible();
+  await expect(invite.getByTestId('open-shared-link')).toHaveCount(0);
+  await someone.context().close();
 });

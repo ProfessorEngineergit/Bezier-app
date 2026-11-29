@@ -3,7 +3,11 @@
 
 RewriteEngine On
 RewriteBase /
+# Only a visit that was plain HTTP is sent to HTTPS. Behind Cloudflare the connection to this
+# server may be HTTP while the visitor's is HTTPS; it says so in X-Forwarded-Proto, and sending
+# that on again would loop.
 RewriteCond %{HTTPS} off
+RewriteCond %{HTTP:X-Forwarded-Proto} !=https
 RewriteRule ^ https://%{HTTP_HOST}%{REQUEST_URI} [L,R=301]
 
 # The geometry kernel and the solver are WebAssembly, fetched at run time (ADR 0003). Served

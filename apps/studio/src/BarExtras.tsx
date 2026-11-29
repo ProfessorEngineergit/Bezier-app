@@ -4,6 +4,7 @@
  * element.
  */
 
+import { ImportIcon, PeopleIcon } from '@bezier/ui';
 import { type RefObject, useState } from 'react';
 import { useCollab } from './collab/CollabProvider.js';
 import { CommentsButton } from './collab/Comments.js';
@@ -12,6 +13,7 @@ import type { LocalProjects } from './collab/shared-projects.js';
 import { ReportButton } from './report/ReportButton.js';
 import type { SessionDeps, SessionView } from './session.js';
 import type { ViewportHandle } from './Viewport.js';
+import { GET_BEZIER, isViewer } from './viewer.js';
 
 export function BarExtras({
   viewportRef,
@@ -46,8 +48,15 @@ export function BarExtras({
           onClick={() => setSharing(view.document.meta.name)}
           type="button"
         >
+          <PeopleIcon />
           Share
         </button>
+      )}
+      {isViewer() && (
+        <a className="titlebar__export" href={GET_BEZIER} rel="noreferrer" target="_blank">
+          <ImportIcon />
+          Get Bezier
+        </a>
       )}
       <ReportButton handleRef={viewportRef} view={view} workspace={workspace} />
       {sharing !== null && (

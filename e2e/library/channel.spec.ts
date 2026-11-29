@@ -1,11 +1,10 @@
 /**
  * Release channels: the app starts on stable with beta features hidden; the switch in Settings,
- * Updates applies a channel immediately and shows its name under the logo. What reaches a server is
- * in development builds only, marked Dev.
+ * Updates applies a channel immediately and shows its name under the logo. Beta adds the parts that
+ * reach a server (community, plugins, wiki editing, own servers); there is no third channel.
  */
 
 import type { Page } from '@playwright/test';
-import { onAlpha } from '../app.js';
 import { expect, test } from '../fixtures.js';
 
 const library = (page: Page) => page.getByRole('navigation', { name: 'Library' });
@@ -56,10 +55,12 @@ test('beta is a channel of its own, with Beta under the logo', async ({ page }) 
   await page.getByRole('radio', { name: 'Beta' }).check();
   // No reload: still the same page.
   await expect(page.locator('.library-sidebar__titles .beta-tag')).toHaveText('Beta');
-  await expect(library(page).getByRole('button', { name: 'Wiki', exact: true })).toBeVisible();
+  // On beta the wiki is part of Community.
+  await expect(library(page).getByRole('button', { name: /^Community/ })).toBeVisible();
 
   await page.getByRole('radio', { name: 'Stable' }).check();
   await expect(page.locator('.library-sidebar__titles .beta-tag')).toHaveCount(0);
+  await expect(library(page).getByRole('button', { name: /^Community/ })).toHaveCount(0);
 });
 
 test('the switch offers stable and beta, and no code to ask for', async ({ page }) => {
@@ -68,24 +69,10 @@ test('the switch offers stable and beta, and no code to ask for', async ({ page 
   await expect(page.getByRole('radio', { name: 'Beta' })).toBeVisible();
   await expect(page.getByRole('radio', { name: /^(Dev|Alpha)$/ })).toHaveCount(0);
   await expect(page.getByRole('textbox', { name: 'Invitation code' })).toHaveCount(0);
-  await expect(page.getByText('What is in Dev')).toHaveCount(0);
+  await expect(page.getByText('What beta adds')).toBeVisible();
 });
 
-test('a development build shows Dev, with the parts that reach a server', async ({ page }) => {
-  // The dev server with the tests' own invitation stands for a development build.
-  await onAlpha(page);
-  await updates(page);
-  await expect(page.locator('.library-sidebar__titles .beta-tag')).toHaveText('Dev');
-  await expect(page.getByRole('radio', { name: 'Dev' })).toBeChecked();
-  await expect(page.getByText('What is in Dev')).toBeVisible();
-  await expect(library(page).getByRole('button', { name: /^Community/ })).toBeVisible();
-  await expect(sections(page).getByRole('button', { name: /^Collaboration/ })).toBeVisible();
-  // Beta leaves them out again, at once.
-  await page.getByRole('radio', { name: 'Beta' }).check();
-  await expect(library(page).getByRole('button', { name: /^Community/ })).toHaveCount(0);
-});
-
-test('alpha cannot be had by writing it into storage: without a good code it is beta', async ({
+test('a device left on the old alpha channel is on beta, with everything it had', async ({
   page,
 }) => {
   await page.addInitScript(() => {
@@ -95,17 +82,7 @@ test('alpha cannot be had by writing it into storage: without a good code it is 
   await page.goto('/');
   await expect(page.locator('.library[data-loaded]')).toBeVisible();
   await expect(page.locator('.library-sidebar__titles .beta-tag')).toHaveText('Beta');
-  await expect(library(page).getByRole('button', { name: /^Community/ })).toHaveCount(0);
-});
-
-test('an invitation that has run out is turned away at the start, and forgotten', async ({
-  page,
-}) => {
-  await onAlpha(page, 1);
-  await page.goto('/');
-  await expect(page.locator('.library[data-loaded]')).toBeVisible();
-  await expect(page.locator('.library-sidebar__titles .beta-tag')).toHaveText('Beta');
-  expect(await page.evaluate(() => localStorage.getItem('bezier.invite'))).toBeNull();
+  await expect(library(page).getByRole('button', { name: /^Community/ })).toBeVisible();
 });
 
 test('the channel is kept for the next time', async ({ page }) => {

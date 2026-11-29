@@ -33,8 +33,7 @@
     "community:build": "pnpm --filter @bezier/lessons exec vite build -c community/vite.server.config.ts",
     "community:server": "node dist-server/main.js",
     "community:cli": "node dist-server/cli.js",
-    "help:pictures": "rm -rf help-out && TOUR=1 SHOTS_DIR=help-out playwright test --project=tour e2e/tour/help --workers=4 && node scripts/capture/optimise.mjs help-out apps/studio/public/help --width 1100 --quality 74 && node scripts/help-arrows.mjs help-out",
-    "invite": "node scripts/invite.mjs"
+    "help:pictures": "rm -rf help-out && TOUR=1 SHOTS_DIR=help-out playwright test --project=tour e2e/tour/help --workers=4 && node scripts/capture/optimise.mjs help-out apps/studio/public/help --width 1100 --quality 74 && node scripts/help-arrows.mjs help-out"
   },
   "devDependencies": {
     "@bezier/renderer": "workspace:*",

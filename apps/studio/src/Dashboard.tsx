@@ -324,7 +324,7 @@ export function Dashboard({
    */
   const wikiCrumbs = (name: string): Crumb[] => {
     const open = wiki.onPage ? wiki.view : null;
-    // On the alpha channel the page is Community and the wiki part of it: Community / Wiki /
+    // On the beta channel the page is Community and the wiki part of it: Community / Wiki /
     // article, alongside Community / Lessons, / Plugins, / Leaderboard.
     if (name === 'Community') {
       const community: Crumb = {
@@ -361,7 +361,7 @@ export function Dashboard({
             : view === 'collaboration' && !searching
               ? [{ label: 'Collaboration' }]
               : view === 'community' && !searching
-                ? wikiCrumbs(reaches(channel, 'alpha') ? 'Community' : 'Wiki')
+                ? wikiCrumbs(reaches(channel, 'beta') ? 'Community' : 'Wiki')
                 : showsShared
                   ? [{ label: 'Shared' }]
                   : searching

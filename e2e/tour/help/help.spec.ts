@@ -9,7 +9,7 @@
  */
 
 import { ARTICLES } from '../../../apps/studio/src/help/articles/index.js';
-import { onAlpha, openApp } from '../../app.js';
+import { onBeta, openApp } from '../../app.js';
 import { expect, test } from '../../fixtures.js';
 import { photograph, type State } from './frame.js';
 import { COLLAB } from './states-collab.js';
@@ -46,8 +46,8 @@ test.setTimeout(process.env.CI ? 600_000 : 180_000);
 for (const [name, state] of Object.entries(STATES)) {
   test(name, async ({ page }) => {
     await page.emulateMedia({ colorScheme: 'dark' });
-    // Alpha features are captured on alpha; everything else on stable, as most users see it.
-    if (/^(collaboration|community)-/.test(name)) await onAlpha(page);
+    // Beta features are captured on beta; everything else on stable, as most users see it.
+    if (/^(collaboration|community)-/.test(name)) await onBeta(page);
     await openApp(page);
     await photograph(page, name, await state(page));
   });

@@ -1,22 +1,16 @@
 /**
- * The release channel this device follows: stable or beta, and alpha in development builds. Each
- * channel includes the ones before it. The Settings switch applies immediately, without a reload.
+ * The release channel this device follows: stable or beta. Beta includes stable. The Settings switch applies immediately, without a reload.
  *
- * Every feature that talks to a third-party server (community store, plugins, shared projects, wiki
- * editing, self-hosted servers) is alpha-only; stable and beta make no server requests. The app
- * starts on stable.
- *
- * Alpha opens only in a development build (`alpha.ts`); elsewhere a stored alpha reads as beta.
+ * Working together reaches a server on every channel, and only when the user shares. The other
+ * features that talk to a server (community store, plugins, wiki editing, self-hosted servers) are
+ * on the beta channel; stable makes no request for them. The app starts on stable.
  */
 
-import { alphaOpen, onAlphaChange } from './alpha.js';
-import { BUILD_CHANNEL } from './build-channel.js';
-
-export type Channel = 'stable' | 'beta' | 'alpha';
+export type Channel = 'stable' | 'beta';
 /** The channel a feature requires. */
-export type Gate = 'beta' | 'alpha';
+export type Gate = 'beta';
 
-const ORDER: Record<Channel, number> = { stable: 0, beta: 1, alpha: 2 };
+const ORDER: Record<Channel, number> = { stable: 0, beta: 1 };
 
 /** Whether a feature behind `gate` is available on `channel`. */
 export function reaches(channel: Channel, gate: Gate): boolean {
@@ -28,13 +22,13 @@ const KEY = 'bezier.channel';
 type Reads = Pick<Storage, 'getItem'>;
 type Writes = Pick<Storage, 'setItem'>;
 
-/** The stored choice, regardless of invitation. */
+/** The stored choice. A device left on the old alpha channel reads as beta, where those parts are now. */
 export function readChannel(storage: Reads | null = browserStorage()): Channel {
   try {
     const stored = storage?.getItem(KEY);
-    return stored === 'beta' || stored === 'alpha' ? stored : BUILD_CHANNEL;
+    return stored === 'beta' || stored === 'alpha' ? 'beta' : 'stable';
   } catch {
-    return BUILD_CHANNEL;
+    return 'stable';
   }
 }
 
@@ -51,7 +45,6 @@ const listeners = new Set<() => void>();
 /** Subscribes to channel changes, including from other windows; for `useSyncExternalStore`. */
 export function onChannelChange(listener: () => void): () => void {
   listeners.add(listener);
-  const stopAlpha = onAlphaChange(listener);
   // Follow changes made in other windows.
   const onStorage = (event: StorageEvent) => {
     if (event.key === KEY) listener();
@@ -59,12 +52,11 @@ export function onChannelChange(listener: () => void): () => void {
   if (typeof addEventListener === 'function') addEventListener('storage', onStorage);
   return () => {
     listeners.delete(listener);
-    stopAlpha();
     if (typeof removeEventListener === 'function') removeEventListener('storage', onStorage);
   };
 }
 
-let memory: Channel = BUILD_CHANNEL;
+let memory: Channel = 'stable';
 /** Set when storage refuses a write; `memory` is then authoritative for this session. */
 let unstorable = false;
 
@@ -86,8 +78,7 @@ export function chosenChannel(): Channel {
   return unstorable ? memory : readChannel();
 }
 
-/** The effective channel: the choice, or beta when alpha has no valid invitation. */
+/** The effective channel: the choice. */
 export function currentChannel(): Channel {
-  const chosen = chosenChannel();
-  return chosen === 'alpha' && !alphaOpen() ? 'beta' : chosen;
+  return chosenChannel();
 }

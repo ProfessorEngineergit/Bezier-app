@@ -12,4 +12,3 @@
 | `capture/` | The screenshots: `mac-window.sh`, `windows-window.ps1`, `screen.ps1`, `optimise.mjs` ([`docs/assets/README.md`](../docs/assets/README.md)) |
 | `dmg-background/` | The installer window of the macOS .dmg (`window.py`, its layout for release builds) and the picture behind it: `render-nib.py` renders Nib in Blender (`art/nib.png`), `build.mjs` lays him on the brand ground and writes `apps/desktop/src-tauri/dmg/background.png`, and refuses to run if the icon positions in `tauri.conf.json` disagree with the drawing |
 | `release.mjs` | Builds installers (`pnpm release`) |
-| `invite.mjs` | Makes, lists and withdraws invitation codes for the alpha channel (`pnpm invite`) |

@@ -33,6 +33,14 @@ const READ_SHARE = 0.15;
  * case: a 97 MB file took 87 s to build and under a second to read, hence the small read share.
  */
 const BUILD_BYTES_PER_MS = 1100;
+/** Without a `dragover` for this long, the drag is no longer over the window. */
+const QUIET_MS = 1500;
+
+/** Whether the event's target is inside a part of the window that takes files itself. */
+function ownDrop(target: EventTarget | null): boolean {
+  return target instanceof Element && target.closest('[data-own-drop]') !== null;
+}
+
 /** How long the bar stays at 100% before the notice replaces it. */
 const FINISH_MS = 380;
 
@@ -125,6 +133,14 @@ const ACCEPTED = [
   ...IMAGE_EXTENSIONS,
 ];
 
+/** What a mesh became: refused with a reason, a body, or a reference to model against. */
+export interface MeshImported {
+  refused: string | null;
+  body: boolean;
+  /** Why a closed mesh stayed a reference, when that was a choice and not because it is open. */
+  why?: string;
+}
+
 export interface TransferHandle {
   /** True while a file is over the window; the stage shows its drop state. */
   dropping: boolean;
@@ -141,8 +157,8 @@ interface TransferDeps {
   lock: ModelLock;
   /** Imports STEP text. Resolves to null when it became bodies, or to the reason it did not. */
   importStep: (name: string, text: string) => Promise<string | null>;
-  /** Imports a mesh file as a reference. Resolves to an error, or null. */
-  importMesh: (name: string, bytes: Uint8Array) => Promise<string | null>;
+  /** Imports a mesh file: a body when it closes, else a reference. */
+  importMesh: (name: string, bytes: Uint8Array) => Promise<MeshImported>;
   /** Imports a 2D drawing (DXF, SVG) as a sketch. Resolves to an error, or null. */
   importDrawing: (name: string, text: string) => Promise<string | null>;
   /** Places an image on a plane. Resolves to an error, or null. */
@@ -226,6 +242,8 @@ export function useTransfer({
         }
         const building = startBuilding(task, bytes.byteLength);
         let refused: string | null;
+        let meshBody = false;
+        let meshWhy: string | undefined;
         try {
           refused =
             kind === 'image'
@@ -235,7 +253,11 @@ export function useTransfer({
                 : kind === 'project'
                   ? await importProject(file.name, new TextDecoder().decode(bytes))
                   : kind === 'mesh'
-                    ? await importMesh(...(await asStlOrObj(file.name, bytes)))
+                    ? await importMesh(...(await asStlOrObj(file.name, bytes))).then((made) => {
+                        meshBody = made.body;
+                        meshWhy = made.why;
+                        return made.refused;
+                      })
                     : kind === 'drawing'
                       ? await importDrawing(file.name, new TextDecoder().decode(bytes))
                       : await importStep(file.name, new TextDecoder().decode(bytes));
@@ -259,8 +281,9 @@ export function useTransfer({
                       ? { detail: 'As new projects in All Projects.' }
                       : kind === 'mesh'
                         ? {
-                            detail:
-                              'As a reference mesh to model against. To cut and join it as a solid, add it through Convert files on the right.',
+                            detail: meshBody
+                              ? 'As a body, from its triangles: cut, round and join it like one you drew.'
+                              : `As a reference mesh to model against: ${meshWhy ?? 'it does not close into a body'}.`,
                           }
                         : kind === 'drawing'
                           ? { detail: 'As a sketch on the XY plane.' }
@@ -298,11 +321,31 @@ export function useTransfer({
   useEffect(() => {
     // Drag events fire for every child entered and left; a counter keeps the state from flickering.
     let depth = 0;
+    // While a file is over the window, `dragover` arrives every few frames. When it stops (the
+    // pointer went to another window, the drag was given up) the drop state ends, so the stage
+    // never keeps its drop effect for a drag that is no longer there.
+    let quiet = 0;
+    const end = () => {
+      depth = 0;
+      window.clearTimeout(quiet);
+      setDropping(false);
+    };
+    const stillThere = () => {
+      window.clearTimeout(quiet);
+      quiet = window.setTimeout(end, QUIET_MS);
+    };
 
     const over = (event: DragEvent) => {
       if (!carriesFiles(event.dataTransfer)) return;
+      stillThere();
+      // A part of the window that takes files itself (the converter) is not the import target.
+      if (ownDrop(event.target)) {
+        setDropping(false);
+        return;
+      }
       event.preventDefault();
       const welcome = looksImportable(event.dataTransfer);
+      setDropping(welcome);
       if (event.dataTransfer !== null) event.dataTransfer.dropEffect = welcome ? 'copy' : 'none';
       // The drop area follows the cursor, written directly to the element to avoid a React render
       // per pointer move.
@@ -317,18 +360,19 @@ export function useTransfer({
       if (!carriesFiles(event.dataTransfer)) return;
       event.preventDefault();
       depth += 1;
-      setDropping(looksImportable(event.dataTransfer));
+      stillThere();
+      setDropping(!ownDrop(event.target) && looksImportable(event.dataTransfer));
     };
     const leave = (event: DragEvent) => {
       if (!carriesFiles(event.dataTransfer)) return;
       depth = Math.max(0, depth - 1);
-      if (depth === 0) setDropping(false);
+      if (depth === 0) end();
     };
     const drop = (event: DragEvent) => {
       if (!carriesFiles(event.dataTransfer)) return;
+      end();
+      if (ownDrop(event.target)) return;
       event.preventDefault();
-      depth = 0;
-      setDropping(false);
       const files = event.dataTransfer?.files;
       if (files === undefined) return;
       for (const file of Array.from(files)) void receive(file);
@@ -338,11 +382,16 @@ export function useTransfer({
     window.addEventListener('dragenter', enter);
     window.addEventListener('dragleave', leave);
     window.addEventListener('drop', drop);
+    window.addEventListener('dragend', end);
+    window.addEventListener('blur', end);
     return () => {
+      window.clearTimeout(quiet);
       window.removeEventListener('dragover', over);
       window.removeEventListener('dragenter', enter);
       window.removeEventListener('dragleave', leave);
       window.removeEventListener('drop', drop);
+      window.removeEventListener('dragend', end);
+      window.removeEventListener('blur', end);
     };
   }, [receive]);
 

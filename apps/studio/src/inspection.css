@@ -432,20 +432,36 @@
   gap: 12px;
 }
 .inspection-panel .convert__drop {
+  position: relative;
   display: grid;
   gap: 4px;
   padding: 18px 12px;
-  border: 1px dashed var(--line-strong);
-  border-radius: var(--radius-sm);
+  border: none;
+  border-radius: 8px;
   background: var(--surface-sunken);
   text-align: center;
-  transition:
-    border-color 120ms var(--ease),
-    background 120ms var(--ease);
 }
-.inspection-panel .convert__drop:hover,
-.inspection-panel .convert__drop[data-over] {
-  border-color: var(--accent);
+/* The dashed edge is drawn, not a CSS dashed border: browsers leave a gap where the dashes of a
+   rounded border meet. */
+.convert__dashes {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  overflow: visible;
+  pointer-events: none;
+}
+.convert__dashes rect {
+  fill: none;
+  stroke: var(--line-strong);
+  stroke-width: 1.2;
+  stroke-dasharray: 5 4;
+  vector-effect: non-scaling-stroke;
+  transition: stroke 120ms var(--ease);
+}
+.convert__drop:hover .convert__dashes rect,
+.convert__drop[data-over] .convert__dashes rect {
+  stroke: var(--accent);
 }
 .convert__drop span {
   color: var(--text-dim);
@@ -466,6 +482,7 @@
 }
 .convert__targets label {
   display: grid;
+  align-content: start;
   gap: 1px;
   padding: 7px 9px;
   border: 1px solid var(--line);
@@ -504,6 +521,10 @@
   padding: 9px 0;
   border-top: 1px solid var(--line);
 }
+.convert__list li:first-child {
+  padding-top: 0;
+  border-top: none;
+}
 .convert__name {
   display: grid;
   min-width: 0;
@@ -520,6 +541,38 @@
 .convert__list li[data-state="saved"] small,
 .convert__list li[data-state="added"] small {
   color: var(--tone-ok, #6ecb8b);
+}
+/* While a row converts: a bar that runs, in the row itself. */
+.convert__bar {
+  position: relative;
+  height: 3px;
+  overflow: hidden;
+  border-radius: 2px;
+  background: var(--line);
+}
+.convert__bar::after {
+  content: "";
+  position: absolute;
+  inset: 0 auto 0 0;
+  width: 35%;
+  border-radius: inherit;
+  background: var(--accent);
+  animation: convert-run 1.1s var(--ease) infinite;
+}
+@keyframes convert-run {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(290%);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .convert__bar::after {
+    animation: none;
+    width: 100%;
+    opacity: 0.6;
+  }
 }
 .convert__actions {
   display: flex;

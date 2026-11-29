@@ -10,7 +10,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
-import { addBox, expectSaid, onAlpha, openApp, openItems } from '../app.js';
+import { addBox, expectSaid, onBeta, openApp, openItems } from '../app.js';
 import { expect, test } from '../fixtures.js';
 
 /** One server per running worker: Chromium and WebKit run at once and must not share one. */
@@ -22,8 +22,8 @@ let data = '';
 
 test.describe.configure({ mode: 'serial' });
 
-// Collaboration is alpha-only.
-test.beforeEach(async ({ page }) => onAlpha(page));
+// On beta, where these tests were written; working together itself is on every channel.
+test.beforeEach(async ({ page }) => onBeta(page));
 
 test.beforeAll(async () => {
   const port = BASE_PORT + test.info().parallelIndex * 10;
@@ -82,7 +82,7 @@ async function switchOn(page: Page, name: string, machine: string): Promise<void
 async function device(browser: Browser): Promise<Page> {
   const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
   const page = await context.newPage();
-  await onAlpha(page);
+  await onBeta(page);
   // A fresh device: the fixtures did not mark Nib as met here, so his greeting would cover the
   // window.
   await page.addInitScript(() => {

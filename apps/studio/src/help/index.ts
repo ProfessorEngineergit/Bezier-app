@@ -11,7 +11,7 @@ const forChannel = new Map<Channel, readonly BuiltIn[]>();
  * links to them are replaced by their plain text.
  */
 export function articlesFor(channel: Channel): readonly BuiltIn[] {
-  if (reaches(channel, 'alpha')) return ARTICLES;
+  if (reaches(channel, 'beta')) return ARTICLES;
   const cached = forChannel.get(channel);
   if (cached !== undefined) return cached;
   const hidden = new Set(

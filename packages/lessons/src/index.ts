@@ -1,6 +1,5 @@
 /** Public entry point: `createLessons` (built from a `LessonHost`) and the components to mount. */
 
-export { alphaOpen, forgetInvite, redeemInvite } from '../community/client/alpha.js';
 export {
   type Channel,
   chosenChannel,
@@ -9,12 +8,6 @@ export {
   reaches,
   setChannel,
 } from '../community/client/channel.js';
-export {
-  type Invite,
-  type InviteFailure,
-  inviteFailureText,
-  setInviteKey,
-} from '../community/client/invite.js';
 export {
   type CommunityStore,
   checkStore as checkCommunityStore,
@@ -63,7 +56,6 @@ export {
 } from '../community/ui/CommunityLessons.js';
 export { CommunityIcon, WikiIcon } from '../community/ui/icons.js';
 export { useChannel } from '../community/ui/useChannel.js';
-export { useInvite } from '../community/ui/useInvite.js';
 export { useCommunityStore } from '../community/ui/useStore.js';
 export { LessonsHome } from './app/LessonsHome.js';
 export { LessonsOverlay } from './app/LessonsOverlay.js';

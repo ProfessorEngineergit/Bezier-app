@@ -57,7 +57,7 @@ export function CommunityFrame({
     <section className="library__section lessons-home cl-page">
       <header className="library__head">
         <h1>
-          {title} {title === 'Community' && <ChannelTag gate="alpha" />}
+          {title} {title === 'Community' && <ChannelTag gate="beta" />}
         </h1>
         <span className="cl-head__end">
           <span className="library__count">{note}</span>

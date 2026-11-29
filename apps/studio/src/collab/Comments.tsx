@@ -8,6 +8,7 @@
 import { formatRef } from '@bezier/core';
 import type { Comment, CommentAnchor } from '@bezier/sync';
 import { MAX_COMMENT } from '@bezier/sync';
+import { CommentIcon } from '@bezier/ui';
 import { type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { InspectionPanel } from '../InspectionPanel.js';
@@ -43,6 +44,7 @@ export function CommentsButton({ viewportRef }: { viewportRef: RefObject<Viewpor
         onClick={() => setOpen((o) => !o)}
         type="button"
       >
+        <CommentIcon />
         Comments
         {comments.open > 0 && <span className="comments-count">{comments.open}</span>}
       </button>

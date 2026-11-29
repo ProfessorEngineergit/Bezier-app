@@ -82,7 +82,7 @@ test('an STL mesh comes in as a reference, not as a body', async ({ page }) => {
   await expect(page.locator('.items-row')).toHaveText(['scan']);
   await expect(page.locator('.body-row')).toHaveCount(0);
   await expect(page.locator('.items-row__problem')).toHaveCount(0);
-  await expectSaid(page, 'As a reference mesh to model against.');
+  await expectSaid(page, 'As a reference mesh to model against');
 });
 
 test('an OBJ mesh comes in too, and an empty mesh is refused with the reason', async ({ page }) => {

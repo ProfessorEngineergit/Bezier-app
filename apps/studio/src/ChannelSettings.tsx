@@ -1,9 +1,9 @@
 /**
  * Settings → Updates: the release channel and what beta adds. Switching takes effect without a
- * restart. The server features are in development builds only, where Dev is a third choice.
+ * restart.
  */
 
-import { alphaOpen, type Channel, ChannelTag, setChannel, useChannel } from '@bezier/lessons';
+import { type Channel, ChannelTag, setChannel, useChannel } from '@bezier/lessons';
 import { isTauri } from '@tauri-apps/api/core';
 import { CHANNEL_FEATURES } from './channel-features.js';
 import { openExternal } from './open-external.js';
@@ -14,8 +14,6 @@ import { checkForUpdate, installUpdate, useUpdateState } from './use-update-chec
 const NOTES: Record<Channel, string> = {
   stable: 'Stable is what is finished. The new parts below are not shown.',
   beta: 'Beta is for what is new and still being proved. It may change, and may break.',
-  alpha:
-    'Dev is this development build: everything that reaches a server, not in a published Bezier.',
 };
 
 const NEWEST: Record<string, string> = {
@@ -137,13 +135,10 @@ export function ChannelSettings({
   onCheck: (value: boolean) => void;
 }) {
   const channel = useChannel();
-  // A development build adds Dev, with the features that reach a server.
-  const dev = alphaOpen();
   const options: [Channel, string][] = [
     ['stable', 'Stable'],
     ['beta', 'Beta'],
   ];
-  if (dev) options.push(['alpha', 'Dev']);
 
   return (
     <>
@@ -161,11 +156,8 @@ export function ChannelSettings({
           />
         </Row>
       </Group>
-      {dev && (
-        <Group
-          label="What is in Dev"
-          note="These reach a server, so they are in development builds only, with a Dev mark."
-        >
+      {CHANNEL_FEATURES.length > 0 && (
+        <Group label="What beta adds" note="Shown on the beta channel, with a Beta mark.">
           {CHANNEL_FEATURES.map((feature) => (
             <Row key={feature.id} label={feature.name} note={feature.summary}>
               <ChannelTag gate={feature.gate} />

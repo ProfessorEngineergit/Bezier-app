@@ -9,6 +9,7 @@ import type { MeasurePoint } from './measurements.js';
 import { SectionPanel } from './SectionPanel.js';
 import type { Session, SessionView } from './session.js';
 import { bodiesPicked } from './use-bodies.js';
+import type { TasksHandle } from './use-tasks.js';
 import type { ViewportHandle } from './Viewport.js';
 import { WallThicknessPanel } from './WallThicknessPanel.js';
 
@@ -17,6 +18,7 @@ export function SceneInspection({
   measuring,
   converting,
   onCloseConvert,
+  tasks,
   walls,
   onCloseWalls,
   exploded,
@@ -35,6 +37,8 @@ export function SceneInspection({
   /** The converter is open. */
   converting: boolean;
   onCloseConvert: () => void;
+  /** Where long work shows: the strip and Nib. */
+  tasks: MutableRefObject<TasksHandle | null>;
   /** Wall thickness is showing. */
   walls: boolean;
   onCloseWalls: () => void;
@@ -67,7 +71,13 @@ export function SceneInspection({
   return (
     <>
       {converting && (
-        <ConvertPanel kernel={() => sessionRef.current?.kernel ?? null} onClose={onCloseConvert} />
+        <ConvertPanel
+          kernel={() => sessionRef.current?.kernel ?? null}
+          onClose={onCloseConvert}
+          picked={picked}
+          stepOf={async (faces) => (await sessionRef.current?.exportStep(faces)) ?? null}
+          tasks={tasks}
+        />
       )}
       {walls && <WallThicknessPanel handleRef={handleRef} onClose={onCloseWalls} view={view} />}
       {exploded && <ExplodePanel handleRef={handleRef} onClose={onCloseExploded} view={view} />}

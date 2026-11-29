@@ -525,6 +525,13 @@
   color: var(--text-dim);
   font-size: var(--text-size-sm);
 }
+.comments__note a {
+  color: var(--text);
+  font-weight: 500;
+  text-decoration: underline;
+  text-decoration-color: var(--line-strong);
+  text-underline-offset: 2px;
+}
 
 .comments__actions {
   display: flex;

@@ -17,11 +17,11 @@ import './community.css';
 import './community-parts.css';
 import './community-dialog.css';
 
-/** Whether community lessons are available: the store is on and the channel is alpha. */
+/** Whether community lessons are available: the store is on and the channel is beta. */
 export function useCommunityLessonsAvailable(): boolean {
   const store = useCommunityStore();
   const channel = useChannel();
-  return store.on && reaches(channel, 'alpha');
+  return store.on && reaches(channel, 'beta');
 }
 
 export function CommunityLessons({

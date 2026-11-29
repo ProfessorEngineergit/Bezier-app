@@ -37,7 +37,9 @@ export function classify(name) {
       : /x64|x86_64|amd64/.test(lower)
         ? 'x64'
         : '';
-  if (lower.endsWith('.dmg')) return { platform: 'macos', kind: 'dmg', arch };
+  // A DMG without an architecture in its name is the one for both kinds of Mac.
+  if (lower.endsWith('.dmg'))
+    return { platform: 'macos', kind: 'dmg', arch: arch || 'Apple silicon and Intel' };
   if (lower.endsWith('.msi')) return { platform: 'windows', kind: 'msi', arch };
   if (lower.endsWith('.exe')) return { platform: 'windows', kind: 'exe', arch };
   if (lower.endsWith('.appimage')) return { platform: 'linux', kind: 'appimage', arch };

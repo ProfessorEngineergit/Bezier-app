@@ -6,7 +6,7 @@
 import { ChannelTag, CommunityIcon, reaches, useChannel, WikiIcon } from '@bezier/lessons';
 import type { DashboardIndex } from '@bezier/storage';
 import { folderOf } from '@bezier/storage';
-import { FolderPlusIcon, GearIcon, PartIcon, SearchIcon } from '@bezier/ui';
+import { FolderPlusIcon, GearIcon, PartIcon, PeopleIcon, SearchIcon } from '@bezier/ui';
 import { useEffect, useRef } from 'react';
 import { arrowThroughList } from './arrow-focus.js';
 import type { DocumentInfo } from './boot.js';
@@ -81,7 +81,7 @@ export function LibrarySidebar({
 }: LibrarySidebarProps) {
   const searchInput = useRef<HTMLInputElement | null>(null);
   const channel = useChannel();
-  const alpha = reaches(channel, 'alpha');
+  const community = reaches(channel, 'beta');
 
   useEffect(() => {
     const focusSearch = (event: KeyboardEvent) => {
@@ -215,9 +215,9 @@ export function LibrarySidebar({
           onClick={() => onViewChange('community')}
           type="button"
         >
-          {alpha ? <CommunityIcon /> : <WikiIcon />}
-          <span>{alpha ? 'Community' : 'Wiki'}</span>
-          {alpha && <ChannelTag gate="alpha" />}
+          {community ? <CommunityIcon /> : <WikiIcon />}
+          <span>{community ? 'Community' : 'Wiki'}</span>
+          {community && <ChannelTag gate="beta" />}
         </button>
         {/* Working together, beside Learn and the wiki rather than inside Settings. */}
         {
@@ -335,18 +335,6 @@ const HomeIcon = () => (
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
-      strokeWidth="1.4"
-    />
-  </svg>
-);
-
-/** Two people side by side. */
-const PeopleIcon = () => (
-  <svg aria-hidden="true" fill="none" height="16" viewBox="0 0 16 16" width="16">
-    <path
-      d="M6 7.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4ZM2 13.2c0-2.2 1.8-3.8 4-3.8s4 1.6 4 3.8M11 7.4a1.9 1.9 0 1 0-.6-3.7M12 9.6c1.2.4 2 1.6 2 3.1"
-      stroke="currentColor"
-      strokeLinecap="round"
       strokeWidth="1.4"
     />
   </svg>

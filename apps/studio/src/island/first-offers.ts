@@ -9,6 +9,7 @@ import { useEffect } from 'react';
 import { nib, startGuide } from '../nib.js';
 import { FIRST_IN, FIRST_PART, GREETING } from '../nib-guides.js';
 import type { NibLevel } from '../preferences.js';
+import { isViewer } from '../viewer.js';
 import { setFirstMeeting } from './first-meeting.js';
 
 const KEY = 'bezier.nib.offered';
@@ -75,6 +76,8 @@ function workspaceOnShow(): string | null {
 
 export function useFirstOffers(level: NibLevel): void {
   useEffect(() => {
+    // The viewer has nothing to build with, so no lessons to offer.
+    if (isViewer()) return;
     if (level === 'off') return;
     let since: { id: string; at: number } | null = null;
     let greeting: number | null = null;

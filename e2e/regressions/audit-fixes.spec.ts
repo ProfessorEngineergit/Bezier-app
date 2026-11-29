@@ -247,8 +247,8 @@ test('D6: the variant a tool will give is marked in its list', async ({ page }) 
 });
 
 test('H1: the breadcrumb names the part of Community that is open', async ({ page }) => {
-  const { onAlpha } = await import('../app.js');
-  await onAlpha(page);
+  const { onBeta } = await import('../app.js');
+  await onBeta(page);
   await page.goto('/');
   await expect(page.locator('.library[data-loaded]')).toBeVisible();
   await page
@@ -1213,7 +1213,11 @@ test('D7: the Items panel in Visualize lists bodies only, with no history and no
   await addBox(page);
   await page.getByRole('button', { name: /Workspace:/ }).click();
   await page.getByRole('menuitemradio', { name: /^Visualize/ }).click();
-  await page.locator('.rail--left button[title="Items"]:visible').first().click();
+  await page
+    .locator('.rail--left:visible')
+    .getByRole('button', { name: 'Items', exact: true })
+    .first()
+    .click();
   const panel = page.locator('.workspace[data-workspace="visualize"] .items-panel');
   await expect(panel).toContainText('Body 1');
   await expect(panel).not.toContainText('Sketch 1');

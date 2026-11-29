@@ -141,7 +141,14 @@ test("what's new in 1.5", async ({ page, browser }) => {
 
   // Lena joins with the link, the way the page on bezier-cad.xyz hands it over, and comments.
   const other = await lena(browser);
-  await other.goto(`/${link.slice(link.indexOf('#'))}`);
+  // As the desktop app hands a `bezier://` link to its window (`link.rs`).
+  await other.goto('/');
+  await expect(other.locator('.library[data-loaded]')).toBeVisible();
+  await other.evaluate((text) => {
+    (window as unknown as { __bezierReceiveLink: (link: string) => void }).__bezierReceiveLink(
+      text,
+    );
+  }, link);
   const invite = other.getByRole('dialog', { name: 'A shared project' });
   await invite.getByLabel('Your name').fill('Lena');
   await invite.getByTestId('open-shared-link').click();

@@ -109,8 +109,19 @@ export class ShapeFiles {
   }
 
   async importMesh(stl: Uint8Array): Promise<KernelResult<ShapeId>> {
-    // The same sewing as IGES surfaces (`iges.ts`): closed where the triangles close.
-    const read = () => this.#with.track(solidsFromIges(this.#occt, this.#occt.importStl(stl)));
+    // The same sewing as IGES surfaces (`iges.ts`): closed where the triangles close. Then the
+    // triangles that lie in one plane become one face: a part from a mesh has its flat sides
+    // back, and every later rebuild walks a few faces instead of one per triangle.
+    const read = () => {
+      const sewn = solidsFromIges(this.#occt, this.#occt.importStl(stl));
+      try {
+        const merged = this.#occt.unifySameDomain(sewn);
+        this.#occt.release(sewn);
+        return this.#with.track(merged);
+      } catch {
+        return this.#with.track(sewn);
+      }
+    };
     return attempt('io-failed', 'This mesh could not be read as a shape.', read);
   }
 

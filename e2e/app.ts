@@ -6,7 +6,6 @@
 import { frameBounds } from '@bezier/renderer';
 import { expect, type Page } from '@playwright/test';
 import { PerspectiveCamera, Vector3 } from 'three';
-import { TEST_INVITE_PUBLIC_KEY, testInviteCode } from './invite-test-key.js';
 
 /** The part `Add box` creates: 40 × 20 × 15 mm at the origin. */
 export const BOX = { min: { x: 0, y: 0, z: 0 }, max: { x: 40, y: 20, z: 15 } };
@@ -219,34 +218,7 @@ export async function opfsKeys(page: Page): Promise<string[]> {
   });
 }
 
-/**
- * Puts the app on the alpha channel before it starts, with a test invitation. Community, plugins,
- * collaboration, wiki editing and custom servers are alpha-only; the app defaults to stable.
- */
-export async function onAlpha(page: Page, expires = 0): Promise<void> {
-  const code = testInviteCode(expires);
-  await withTestKey(page);
-  await page.addInitScript((code) => {
-    if (window !== window.top) return;
-    try {
-      localStorage.setItem('bezier.invite', code);
-      localStorage.setItem('bezier.channel', 'alpha');
-    } catch {
-      // No storage: nothing to set.
-    }
-  }, code);
-}
-
-/** Lets the development server check invitation codes made with the tests' own key. */
-export async function withTestKey(page: Page): Promise<void> {
-  await page.addInitScript((key) => {
-    // Init scripts run in every frame; a plugin's sandboxed frame has no storage.
-    if (window !== window.top) return;
-    (window as { __bezierInviteKey?: string }).__bezierInviteKey = key;
-  }, TEST_INVITE_PUBLIC_KEY);
-}
-
-/** Puts the app on the beta channel before it starts. Nothing is held back in beta yet. */
+/** Puts the app on the beta channel before it starts: community, plugins, wiki editing, own servers. */
 export async function onBeta(page: Page): Promise<void> {
   await page.addInitScript(() => {
     if (window !== window.top) return;

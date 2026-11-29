@@ -55,7 +55,7 @@ export const NEWS: readonly NewsItem[] = [
     text: 'Lessons, plugins and a leaderboard from a store you choose.',
     image: '/help/community-lessons.webp',
     go: { kind: 'community' },
-    gate: 'alpha',
+    gate: 'beta',
   },
   {
     id: 'collaboration',

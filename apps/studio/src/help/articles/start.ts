@@ -3,7 +3,7 @@ import { define } from '../define.js';
 export const START = [
   define({
     id: 'community',
-    gate: 'alpha',
+    gate: 'beta',
     title: 'Community: the wiki, lessons and plugins',
     area: 'Learn and Community',
     summary:

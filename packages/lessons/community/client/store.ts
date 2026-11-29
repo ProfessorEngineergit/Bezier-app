@@ -57,12 +57,12 @@ export function readStore(
       name = typed;
     }
   }
-  // The store is alpha-only. Below alpha it is off, but the stored choice is kept.
-  const alpha = reaches(channel, 'alpha');
+  // The store is on the beta channel. On stable it is off, but the stored choice is kept.
+  const community = reaches(channel, 'beta');
   return {
     url,
     name,
-    on: alpha && url !== '' && read(storage, ON) === 'yes',
+    on: community && url !== '' && read(storage, ON) === 'yes',
     custom: typed !== '',
   };
 }

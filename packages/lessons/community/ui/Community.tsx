@@ -54,8 +54,8 @@ export function Community({
   useEffect(() => {
     if (wiki.pageRequest > 0) setKind('wiki');
   }, [wiki.pageRequest, setKind]);
-  // Below alpha only the built-in wiki is available; store content and wiki editing are alpha.
-  if (!reaches(channel, 'alpha'))
+  // On stable only the built-in wiki is available; store content and wiki editing are beta.
+  if (!reaches(channel, 'beta'))
     return (
       <div className="lessons lessons-root cl-root">
         <WikiPage title="Wiki" />

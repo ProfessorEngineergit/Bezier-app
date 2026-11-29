@@ -150,6 +150,28 @@ function Origin({ x, y, r = 1.4 }: { x: number; y: number; r?: number }) {
   return <circle cx={x} cy={y} fill="currentColor" r={r} stroke="none" />;
 }
 
+/** Two people side by side: sharing and working together. */
+export const PeopleIcon = () => (
+  <Glyph>
+    <circle cx="6" cy="5.2" r="2.4" />
+    <path d="M1.8 13.6c0-2.4 1.9-4.2 4.2-4.2s4.2 1.8 4.2 4.2" />
+    <path d="M10.6 3.1a2.3 2.3 0 0 1 0 4.4M12.2 9.7c1.2.5 2 1.8 2 3.4" opacity={GHOST} />
+  </Glyph>
+);
+
+/** A speech bubble: comments. */
+export const CommentIcon = () => (
+  <Glyph>
+    <path
+      d="M2.4 4.2A1.8 1.8 0 0 1 4.2 2.4h7.6a1.8 1.8 0 0 1 1.8 1.8v5.2a1.8 1.8 0 0 1-1.8 1.8H7.2l-3 2.6v-2.6a1.8 1.8 0 0 1-1.8-1.8Z"
+      fill="currentColor"
+      opacity={FILL}
+      stroke="none"
+    />
+    <path d="M2.4 4.2A1.8 1.8 0 0 1 4.2 2.4h7.6a1.8 1.8 0 0 1 1.8 1.8v5.2a1.8 1.8 0 0 1-1.8 1.8H7.2l-3 2.6v-2.6a1.8 1.8 0 0 1-1.8-1.8Z" />
+  </Glyph>
+);
+
 /** A file going in as one shape and coming out as another: the converter. */
 export const ConvertIcon = () => (
   <Glyph>

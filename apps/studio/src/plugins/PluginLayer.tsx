@@ -46,8 +46,8 @@ export interface PluginLayerProps {
 }
 
 export function PluginLayer(props: PluginLayerProps) {
-  // Plugins are alpha: below that channel none run or show; installed ones stay installed.
-  const alpha = reaches(useChannel(), 'alpha');
+  // Plugins are beta: on stable none run or show; installed ones stay installed.
+  const allowed = reaches(useChannel(), 'beta');
   const latest = useRef(props);
   latest.current = props;
   const [commands, setCommands] = useState<Command[]>([]);
@@ -134,7 +134,7 @@ export function PluginLayer(props: PluginLayerProps) {
   );
 
   useEffect(() => {
-    if (!alpha) return;
+    if (!allowed) return;
     const runtime = new PluginRuntime(host, (id, reason) =>
       setPluginState((before) => ({ ...before, stopped: { ...before.stopped, [id]: reason } })),
     );
@@ -153,7 +153,7 @@ export function PluginLayer(props: PluginLayerProps) {
       runtime.stopAll();
       setPluginState((before) => ({ ...before, runtime: null }));
     };
-  }, [host, alpha]);
+  }, [host, allowed]);
 
   useDevPlugin(latest.current.say);
 

@@ -18,7 +18,7 @@ on:
         description: Version to build, like 0.2.0, or 0.3.0-beta.1 for a beta
         required: true
       channel:
-        description: stable, or alpha for a build that opens the alpha line
+        description: The line the build is for; recorded in BUILD-INFO
         required: false
         default: stable
       commit:
@@ -156,7 +156,6 @@ jobs:
           done
           node scripts/release.mjs --skip-checks --version ${{ inputs.version }}
         env:
-          VITE_CHANNEL: ${{ inputs.channel == 'alpha' && 'alpha' || '' }}
           # The key the app's own updater checks packages against (not a code signing certificate).
           # With it the build also makes the signed update packages (scripts/release.mjs).
           TAURI_SIGNING_PRIVATE_KEY: ${{ secrets.TAURI_SIGNING_PRIVATE_KEY }}

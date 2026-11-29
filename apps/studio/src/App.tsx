@@ -127,7 +127,8 @@ export function App() {
   const [gizmoFrame, setGizmoFrame] = useState<EdgeFrame | null>(null);
   const [moveMode, setMoveMode] = useState(false);
   const [measureMode, setMeasureMode] = useState(false);
-  const analysis = useAnalysisPanels();
+  const tasksRef = useRef<TasksHandle | null>(null);
+  const analysis = useAnalysisPanels(tasksRef);
   const [measurePoints, setMeasurePoints] = useState<readonly Vec3[]>([]);
   const measuredGeometry = useRef(view?.display);
   useEffect(() => {
@@ -157,7 +158,6 @@ export function App() {
   useUpdateNotice(prefs.checkForUpdates, say);
 
   // The dashboard reaches the task bar through this ref before the project hook exists.
-  const tasksRef = useRef<TasksHandle | null>(null);
   const dash = useDashboard({ depsRef, sessionRef, tasksRef, say, setView, setBusy });
   const library = useLibrary({ depsRef, say, setDocuments: dash.setDocuments });
   const { lessons, learnRequest, openAsProject } = useLessons({

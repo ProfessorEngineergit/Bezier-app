@@ -9,6 +9,7 @@ import { type LinkPreview, parseShareLink, previewLink, type ShareLink } from '@
 import { useEffect, useState } from 'react';
 import { LibraryDialog } from '../LibraryDialogs.js';
 import { Group, Row } from '../PrefsControls.js';
+import { appLink, GET_BEZIER, isViewer } from '../viewer.js';
 import { useCollab } from './CollabProvider.js';
 import { links } from './collab-store.js';
 import type { SharedLibrary } from './SharedVault.js';
@@ -132,6 +133,8 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
 
   const server = state.link.server.replace(/^https:\/\//, '');
   const shared = server === 'sync.bezier-cad.xyz';
+  // In the browser a link to work on a project leads to the app; the viewer only looks.
+  const toApp = isViewer() && state.link.kind === 'join';
   return (
     <LibraryDialog label="A shared project" onClose={close} restoreFocusTo={null} title={title}>
       <div className="collab-share">
@@ -156,7 +159,13 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
                 ? 'It is encrypted on the devices; the server cannot read it.'
                 : `It is on a server someone runs themselves, ${server}.`}
             </p>
-            {state.link.kind === 'join' && (
+            {toApp && (
+              <p className="library-dialog__note">
+                Working on a project together happens in the Bezier app. Open the link there, or get
+                Bezier first: it is free.
+              </p>
+            )}
+            {state.link.kind === 'join' && !toApp && (
               <Group label="You">
                 <Row label="Your name" note="How the others see you.">
                   <input
@@ -180,7 +189,17 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
           <button onClick={close} type="button">
             {state.step === 'ended' ? 'Close' : 'Not now'}
           </button>
-          {(state.step === 'ready' || state.step === 'opening') && (
+          {toApp && state.step === 'ready' && (
+            <>
+              <a className="library__action" href={GET_BEZIER} rel="noreferrer" target="_blank">
+                Get Bezier
+              </a>
+              <a className="library__action library__action--primary" href={appLink(state.text)}>
+                Open in Bezier
+              </a>
+            </>
+          )}
+          {(state.step === 'ready' || state.step === 'opening') && !toApp && (
             <button
               data-testid="open-shared-link"
               disabled={

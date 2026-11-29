@@ -15,32 +15,31 @@ describe('the community store', () => {
     const storage = memory();
     setStoreOn(true, storage);
     // Bezier's own store has no address yet.
-    expect(readStore(storage, 'alpha')).toMatchObject({ url: '', on: false, custom: false });
+    expect(readStore(storage, 'beta')).toMatchObject({ url: '', on: false, custom: false });
     setStoreAddress('https://cad.example.org/', storage);
-    expect(readStore(storage, 'alpha')).toMatchObject({
+    expect(readStore(storage, 'beta')).toMatchObject({
       url: 'https://cad.example.org',
       name: 'cad.example.org',
       on: true,
       custom: true,
     });
     setStoreOn(false, storage);
-    expect(readStore(storage, 'alpha').on).toBe(false);
+    expect(readStore(storage, 'beta').on).toBe(false);
   });
 
-  it('is off below alpha whatever was chosen, and back when the channel is alpha', () => {
+  it('is off on stable whatever was chosen, and back on beta', () => {
     const storage = memory();
     setStoreAddress('https://cad.example.org', storage);
     setStoreOn(true, storage);
     expect(readStore(storage, 'stable').on).toBe(false);
     expect(readStore(storage, 'stable').url).toBe('https://cad.example.org');
-    expect(readStore(storage, 'beta').on).toBe(false);
-    expect(readStore(storage, 'alpha').on).toBe(true);
+    expect(readStore(storage, 'beta').on).toBe(true);
   });
 
   it('is one address for lessons and for plugins', () => {
     const storage = memory();
     setStoreAddress('http://127.0.0.1:8790', storage);
-    const store = readStore(storage, 'alpha');
+    const store = readStore(storage, 'beta');
     expect(lessonsOf(store).url).toBe('http://127.0.0.1:8790/lessons');
     expect(pluginsOf(store).url).toBe('http://127.0.0.1:8790/plugins');
   });

@@ -77,14 +77,24 @@ jobs:
               quit"
           fi
 
-  # The web app at app.bezier-cad.xyz (the same build the desktop app wraps).
+  # The viewer at app.bezier-cad.xyz: the app's build, opened only as the viewer.
   app:
     if: github.repository == 'ProfessorEngineergit/bezier-app' && github.event_name != 'schedule' && github.event_name != 'repository_dispatch'
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      # The full app is not served in the browser: shared links lead to the desktop app until the
-      # viewer (the model and its comments) is out. The page is website/deploy/app-viewer.
+      - uses: pnpm/action-setup@v4
+      - uses: actions/setup-node@v5
+        with:
+          node-version-file: .nvmrc
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      # In the browser Bezier is the viewer: a shared model and its comments, nothing to build
+      # with (apps/studio/src/viewer.ts). The full app is the download.
+      - run: pnpm build
+        env:
+          VITE_WEB_VIEWER: '1'
+      - run: cp website/deploy/app.htaccess apps/studio/dist/.htaccess
       - name: Upload to the web space
         env:
           HOST: ${{ secrets.IONOS_SFTP_HOST }}
@@ -96,5 +106,5 @@ jobs:
           lftp -u "$USER,$PASS" "sftp://$HOST" -e "
             set sftp:auto-confirm yes;
             set net:max-retries 3;
-            mirror --reverse --delete --parallel=4 website/deploy/app-viewer/ $TARGET;
+            mirror --reverse --delete --parallel=4 apps/studio/dist/ $TARGET;
             quit"

@@ -78,7 +78,7 @@ export const CATEGORIES: readonly {
     group: 'Sharing',
     keywords:
       'community store lessons plugins share download install server address self-hosted points count contributions badges',
-    gate: 'alpha',
+    gate: 'beta',
   },
   {
     id: 'updates',
@@ -111,7 +111,7 @@ export type SettingsSection = (typeof CATEGORIES)[number];
 
 /** The sections whose name, group or keywords contain every term. */
 /**
- * The sections reachable on this channel. Below alpha, server-related pages are omitted from lists
+ * The sections reachable on this channel. On stable, server-related pages are omitted from lists
  * and search.
  */
 export function settingsOf(channel: Channel): readonly SettingsSection[] {
