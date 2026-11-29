@@ -135,6 +135,13 @@ pub fn launch_files() -> Vec<PathBuf> {
         .collect()
 }
 
+/// Geometry files among the arguments of a second start, handed to the running window.
+pub fn files_in<'a>(args: impl Iterator<Item = &'a str>) -> Vec<PathBuf> {
+    args.map(PathBuf::from)
+        .filter(|path| path.is_file() && is_geometry(path))
+        .collect()
+}
+
 fn is_geometry(path: &Path) -> bool {
     path.extension()
         .and_then(|extension| extension.to_str())

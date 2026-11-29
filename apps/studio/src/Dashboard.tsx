@@ -29,6 +29,8 @@ import { arrowAcrossPage, arrowThroughGrid } from './arrow-focus.js';
 import type { DocumentInfo } from './boot.js';
 import { ConfirmDialog } from './ConfirmDialog.js';
 import { ContributePage } from './ContributePage.js';
+import { CollaborationSettings } from './collab/CollaborationSettings.js';
+import { IncomingLink } from './collab/IncomingLink.js';
 import { ShareDialog } from './collab/ShareDialog.js';
 import { type SharedLibrary, SharedVault } from './collab/SharedVault.js';
 import { DashboardCard } from './DashboardCard.js';
@@ -276,11 +278,6 @@ export function Dashboard({
   const { offerPage } = wiki;
   useEffect(() => offerPage(() => toWikiPage.current()), [offerPage]);
 
-  // Switching back to stable while viewing a shared project (a beta feature) leaves it.
-  useEffect(() => {
-    if (!reaches(channel, 'alpha') && view === 'shared') setView('projects');
-  }, [channel, view]);
-
   const changeQuery = (next: string) => {
     setQuery(next);
     if (parseSearch(next).scope === 'settings') changeView('settings');
@@ -361,15 +358,17 @@ export function Dashboard({
           ? [{ label: 'Learn' }]
           : view === 'contribute' && !searching
             ? [{ label: 'Contribute' }]
-            : view === 'community' && !searching
-              ? wikiCrumbs(reaches(channel, 'alpha') ? 'Community' : 'Wiki')
-              : showsShared
-                ? [{ label: 'Shared' }]
-                : searching
-                  ? [{ label: 'All Projects', go: home }, { label: 'Search' }]
-                  : folder !== null
-                    ? [{ label: 'All Projects', go: home }, { label: folder.name }]
-                    : [{ label: 'All Projects' }]),
+            : view === 'collaboration' && !searching
+              ? [{ label: 'Collaboration' }]
+              : view === 'community' && !searching
+                ? wikiCrumbs(reaches(channel, 'alpha') ? 'Community' : 'Wiki')
+                : showsShared
+                  ? [{ label: 'Shared' }]
+                  : searching
+                    ? [{ label: 'All Projects', go: home }, { label: 'Search' }]
+                    : folder !== null
+                      ? [{ label: 'All Projects', go: home }, { label: folder.name }]
+                      : [{ label: 'All Projects' }]),
   ];
 
   const projectAction = (
@@ -542,6 +541,14 @@ export function Dashboard({
             <SharedVault library={{ ...shared, documents }} vaultId={sharedVault} />
           ) : !showsSettings && !searching && view === 'contribute' ? (
             <ContributePage version={VERSION} />
+          ) : !showsSettings && !searching && view === 'collaboration' ? (
+            <section aria-label="Collaboration" className="preferences-page__body collab-page">
+              <header className="prefs-hero">
+                <span>Bezier</span>
+                <h1>Collaboration</h1>
+              </header>
+              <CollaborationSettings />
+            </section>
           ) : !showsSettings && view === 'community' ? (
             <Community
               kind={communityKind}
@@ -640,11 +647,12 @@ export function Dashboard({
           title={deleting.kind === 'project' ? 'Delete project?' : 'Delete folder?'}
         />
       )}
+      <IncomingLink library={shared} />
       {sharing !== null && (
         <ShareDialog
           doc={sharing}
           onClose={() => setSharing(null)}
-          onShared={shared.refresh}
+          onShared={() => shared.refresh()}
           store={shared.store}
         />
       )}

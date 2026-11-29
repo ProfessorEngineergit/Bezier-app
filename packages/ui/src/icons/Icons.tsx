@@ -150,6 +150,26 @@ function Origin({ x, y, r = 1.4 }: { x: number; y: number; r?: number }) {
   return <circle cx={x} cy={y} fill="currentColor" r={r} stroke="none" />;
 }
 
+/** A file going in as one shape and coming out as another: the converter. */
+export const ConvertIcon = () => (
+  <Glyph>
+    <rect
+      fill="currentColor"
+      height="5.6"
+      opacity={FILL}
+      rx="1"
+      stroke="none"
+      width="5.6"
+      x="1.6"
+      y="1.6"
+    />
+    <rect height="5.6" rx="1" width="5.6" x="1.6" y="1.6" />
+    <path d="M8.8 4.4h3.4a2 2 0 0 1 2 2v1.4M12.6 6.2l1.6 1.6 1.6-1.6" />
+    <path d="M7.2 11.6H3.8a2 2 0 0 1-2-2V8.6" opacity={GHOST} />
+    <path d="m11.8 8.8 3 1.6v3.4l-3 1.6-3-1.6v-3.4Z" />
+  </Glyph>
+);
+
 /* Workspaces. */
 
 /** A solid on a build plate: the 3D-print workspace. */

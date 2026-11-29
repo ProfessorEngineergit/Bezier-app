@@ -15,6 +15,7 @@ import {
   type ImageLayer,
   type NavigationPrefs,
   type PartMesh,
+  type PickResult,
   type PlaneName,
   type ReferenceImage,
   type ReferenceMesh,
@@ -130,6 +131,8 @@ export interface ViewportHandle {
   showCameraView(view: CameraView, animate?: boolean): void;
   /** Where a world point lands on the canvas, for anchoring an on-canvas gizmo. */
   project(x: number, y: number, z: number): { x: number; y: number } | null;
+  /** What is under a canvas point: the face or edge and where it was hit (comments pin there). */
+  pick(screenX: number, screenY: number): PickResult | null;
   pointVisible(x: number, y: number, z: number): boolean;
   /** The model's centre, where a move gizmo hangs, or null when empty. */
   contentCenter(): { x: number; y: number; z: number } | null;

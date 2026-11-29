@@ -3,20 +3,20 @@ import { define } from '../define.js';
 export const COLLAB = [
   define({
     id: 'collaboration',
-    gate: 'alpha',
     title: 'Work on one model together',
     area: 'Learn and Community',
-    summary: 'Share a project through a server you run, and work in it at the same time as others.',
+    summary:
+      'Share a project on the shared server or one you run, and work in it at the same time as others.',
     keywords:
       'collaboration share team together live sync server vault invite multiuser realtime simultaneous coworker',
     body: `Several people open the same project and see each other's changes as they are made, the way a shared document works. Everyone keeps a full copy on their own machine, so you can keep working without a connection.
 
-Bezier runs no server for you. You run one, or someone gives you access to theirs. What it stores is encrypted before it leaves your machine, so it cannot read your models.
+There is a shared server anyone can use, run by Bezier's maintainer, and you can run your own with the same code (it is in Bezier's repository). Either way, everything is encrypted before it leaves your machine, so the server cannot read your models, their names or who changed what.
 
 ## Turn it on
 
 1. Open Settings, Collaboration, and switch it on.
-2. Connect to a server. Choose one of three ways: create an account with the server's address and its enrollment code, join with an invite link, or restore an account from a backup file.
+2. Connect to a server. Choose one of three ways: create an account (the shared server is filled in; a server you run may ask for its enrollment code), join with an invite link, or restore an account from a backup file.
 3. Type your name and this machine's name. Others see both, so "Alice on Workshop PC" tells them where you are.
 
 ![](image:settings)

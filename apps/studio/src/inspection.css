@@ -425,3 +425,113 @@
   margin: 0;
   font: 500 12px / 1.4 var(--font);
 }
+
+/* The converter: a drop zone, the targets as a grid of choices, the files as a list. */
+.convert {
+  display: grid;
+  gap: 12px;
+}
+.inspection-panel .convert__drop {
+  display: grid;
+  gap: 4px;
+  padding: 18px 12px;
+  border: 1px dashed var(--line-strong);
+  border-radius: var(--radius-sm);
+  background: var(--surface-sunken);
+  text-align: center;
+  transition:
+    border-color 120ms var(--ease),
+    background 120ms var(--ease);
+}
+.inspection-panel .convert__drop:hover,
+.inspection-panel .convert__drop[data-over] {
+  border-color: var(--accent);
+}
+.convert__drop span {
+  color: var(--text-dim);
+  font-size: var(--text-size-badge);
+}
+.convert__targets {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px;
+  margin: 0;
+  padding: 0;
+  border: none;
+}
+.convert__targets legend {
+  margin-bottom: 6px;
+  padding: 0;
+  color: var(--text-dim);
+}
+.convert__targets label {
+  display: grid;
+  gap: 1px;
+  padding: 7px 9px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+}
+.convert__targets label:hover {
+  border-color: var(--text-dim);
+}
+.convert__targets label[data-chosen] {
+  border-color: var(--select);
+  box-shadow: inset 0 0 0 1px var(--select);
+}
+.convert__targets label:has(input:focus-visible) {
+  outline: 2px solid var(--brand-focus);
+  outline-offset: 2px;
+}
+.convert__targets input {
+  position: absolute;
+  opacity: 0;
+  pointer-events: none;
+}
+.convert__targets small,
+.convert__name small {
+  color: var(--text-dim);
+  font-size: var(--text-size-badge);
+}
+.convert__list {
+  display: grid;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+.convert__list li {
+  display: grid;
+  gap: 6px;
+  padding: 9px 0;
+  border-top: 1px solid var(--line);
+}
+.convert__name {
+  display: grid;
+  min-width: 0;
+}
+.convert__name b {
+  overflow: hidden;
+  font-weight: 500;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.convert__list li[data-state="failed"] small {
+  color: var(--tone-error, #e5776f);
+}
+.convert__list li[data-state="saved"] small,
+.convert__list li[data-state="added"] small {
+  color: var(--tone-ok, #6ecb8b);
+}
+.convert__actions {
+  display: flex;
+  gap: 6px;
+}
+.convert__actions button {
+  flex: 1;
+  padding: 5px 8px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface-panel);
+}
+.convert__actions button:hover {
+  border-color: var(--text-dim);
+}

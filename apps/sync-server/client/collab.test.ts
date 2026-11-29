@@ -133,7 +133,11 @@ test('a read-only link opens a vault without an account and can change nothing',
     branch: 'main',
     project,
   });
-  assert.match(link, /#view=[0-9a-f]{32}\.[\w-]{43}&branch=main&project=p-[0-9a-f]{16}$/);
+  // Links lead to the website's page and name their server (share-links.ts).
+  assert.match(
+    link,
+    /^https:\/\/bezier-cad\.xyz\/open\/#view=[0-9a-f]{32}\.[\w-]{43}&s=[^&]+&p=p-[0-9a-f]{16}&b=main$/,
+  );
   assert.deepEqual(
     (await listViewLinks(alice.conn, vault)).map((v) => v.label),
     ['For the client'],

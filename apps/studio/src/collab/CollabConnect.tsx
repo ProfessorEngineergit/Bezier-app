@@ -1,7 +1,8 @@
 /**
- * Connects this device to a server in one of three ways: an invite link, a new account with the
- * server's enrollment code, or an identity restored from a backup. Name and machine are asked for
- * first because others will see them.
+ * Connects this device to a server in one of three ways: an invite link, a new account, or an
+ * identity restored from a backup. The shared server is filled in, so trying it needs nothing
+ * else; anyone running their own types its address instead. Name and machine are asked for first
+ * because others will see them.
  */
 
 import { useState } from 'react';
@@ -10,16 +11,20 @@ import { useCollab } from './CollabProvider.js';
 
 type Way = 'invite' | 'account' | 'backup';
 
+import { SHARED_SERVER } from './share-flow.js';
+
+export { SHARED_SERVER };
+
 const WAYS: readonly (readonly [Way, string, string])[] = [
   ['invite', 'I have an invite link', 'Someone shared a vault with you.'],
-  ['account', 'Create an account', 'With your server’s address and its enrollment code.'],
+  ['account', 'Create an account', 'On the shared server, or on one you run.'],
   ['backup', 'Restore from a backup', 'Use the identity you made on another device.'],
 ];
 
 export function CollabConnect() {
   const collab = useCollab();
   const [way, setWay] = useState<Way | null>(null);
-  const [server, setServer] = useState('');
+  const [server, setServer] = useState(SHARED_SERVER);
   const [secret, setSecret] = useState('');
   const [file, setFile] = useState<File | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +81,14 @@ export function CollabConnect() {
         >
           <Group label={WAYS.find(([id]) => id === way)?.[1] ?? ''}>
             {way !== 'invite' && (
-              <Row label="Server" note="Its address, like cad.example.org.">
+              <Row
+                label="Server"
+                note={
+                  server.trim() === SHARED_SERVER
+                    ? 'The shared server: anyone can use it, and it only ever sees encrypted data. Or type the address of your own.'
+                    : 'Its address, like cad.example.org.'
+                }
+              >
                 <input
                   aria-label="Server"
                   autoComplete="url"
@@ -101,12 +113,15 @@ export function CollabConnect() {
               </Row>
             )}
             {way === 'account' && (
-              <Row label="Enrollment code" note="From whoever runs the server.">
+              <Row
+                label="Enrollment code"
+                note="Only if the server asks for one. Open servers, like the shared one, do not."
+              >
                 <input
                   aria-label="Enrollment code"
                   className="prefs-select collab-field"
                   onChange={(event) => setSecret(event.target.value)}
-                  required
+                  placeholder="Not needed"
                   type="password"
                   value={secret}
                 />

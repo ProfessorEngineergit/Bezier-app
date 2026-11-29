@@ -39,6 +39,9 @@ export const test = base.extend<{ consoleErrors: string[]; developerView: boolea
               'bezier.nib.offered',
               JSON.stringify(['design', 'visualize', 'drawings', 'simulation']),
             );
+          // What's new opens after an update; tests start on a version already seen.
+          if (window.localStorage.getItem('bezier.whats-new.seen') === null)
+            window.localStorage.setItem('bezier.whats-new.seen', '999.0.0');
           // Playwright's WebKit has no OPFS, so its notice would stand in the island at the start
           // of every test. The test of that notice resets it.
           if (window.localStorage.getItem('bezier.notices.seen') === null)

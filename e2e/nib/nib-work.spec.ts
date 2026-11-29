@@ -146,3 +146,19 @@ test('opening a project shows its progress in the bar above the loading screen',
   await expect(island(page)).toHaveCSS('opacity', '1');
   await expect(island(page).locator('.nib-island__lineText')).toHaveText('Opening project');
 });
+
+test('the progress bar cannot be pushed away while the work goes on', async ({ page }) => {
+  await openApp(page);
+  await report(page, [{ label: 'Importing Voron.step', progress: 0.3 }]);
+  await expect(island(page)).toHaveAttribute('data-kind', 'task', { timeout: 5000 });
+  const box = await page.locator('.nib-island__shell').boundingBox();
+  if (box === null) throw new Error('no bar');
+  await page.mouse.move(box.x + box.width / 2, box.y + box.height / 2);
+  for (let i = 0; i < 8; i++) await page.mouse.wheel(0, 40);
+  await page.mouse.down();
+  await page.mouse.move(box.x + box.width / 2, box.y - 60, { steps: 6 });
+  await page.mouse.up();
+  await page.waitForTimeout(400);
+  await expect(island(page)).not.toHaveAttribute('data-shape', 'hidden');
+  await expect(island(page).locator('.nib-island__lineText')).toHaveText('Importing Voron.step');
+});

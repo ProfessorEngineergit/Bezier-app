@@ -164,7 +164,7 @@ test('an SVG drawing comes in, and a selected sketch goes out as DXF and SVG', a
     ['DXF', 'LINE'],
     ['SVG', '<line'],
   ] as const) {
-    await page.locator('.titlebar__export').click();
+    await page.getByRole('button', { name: 'Export', exact: true }).click();
     const download = page.waitForEvent('download');
     await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
     const done = await download;

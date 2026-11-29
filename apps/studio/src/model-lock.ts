@@ -17,6 +17,7 @@ export const MODEL_BUSY_MESSAGE = 'Still updating the model. Try again in a mome
 const LOOK_ONLY: ReadonlySet<string> = new Set([
   'items',
   'history',
+  'convert',
   'wall-thickness',
   'exploded',
   'section',

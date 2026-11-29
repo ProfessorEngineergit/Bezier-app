@@ -13,7 +13,7 @@ Nothing here is licensed under the Bezier license, each dependency keeps its own
 ## Open CASCADE Technology (OCCT)
 
 The geometry kernel. Every solid in the application is built, modified, and
-exported by OCCT.
+exported by OCCT. The converter uses it for STEP and IGES, and to sew a mesh into a solid for STEP.
 
 - **License:** `LGPL-2.1-only WITH OCCT-exception-1.0`
 - **Upstream:** <https://dev.opencascade.org/>
@@ -49,7 +49,8 @@ configurable URL and a documented procedure for substituting your own build. See
 
 ## Three.js
 
-The 3D renderer.
+The 3D renderer, and in the converter its file loaders and exporters: OBJ, PLY, glTF, 3MF and
+STL in, OBJ, PLY, glTF and STL out (`three/examples/jsm/loaders`, `three/examples/jsm/exporters`).
 
 - **License:** MIT
 - **Upstream:** <https://threejs.org/>

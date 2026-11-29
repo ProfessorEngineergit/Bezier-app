@@ -884,6 +884,7 @@ export class OcctGeometryKernel implements GeometryKernel {
   importStep: GeometryKernel['importStep'] = (data, options) =>
     this.#files.importStep(data, options);
   importIges: GeometryKernel['importIges'] = (data) => this.#files.importIges(data);
+  importMesh: GeometryKernel['importMesh'] = (stl) => this.#files.importMesh(stl);
   flatOutlines: GeometryKernel['flatOutlines'] = (shape) => this.#files.flatOutlines(shape);
   importColours: GeometryKernel['importColours'] = (key, data) =>
     this.#files.importColours(key, data);

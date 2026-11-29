@@ -151,11 +151,12 @@ Let go and the file is imported. Files that can never be read, such as films, PD
 | STEP (\`.step\`, \`.stp\`) | A step called Import, with the part as a body of its own |
 | STL (\`.stl\`), text or binary | A [reference mesh](doc:reference-mesh) |
 | OBJ (\`.obj\`) | A [reference mesh](doc:reference-mesh) |
+| PLY, 3MF, glTF (\`.ply\`, \`.3mf\`, \`.glb\`, \`.gltf\`) | A [reference mesh](doc:reference-mesh) |
 | DXF (\`.dxf\`) | A sketch on the XY plane |
 | SVG (\`.svg\`) | A sketch on the XY plane |
 | A picture: PNG, JPEG, WebP, GIF, BMP, ICO, AVIF, TIFF, HEIC | A [picture](doc:reference-image) on the XY plane to draw and model against |
 
-Any other file is refused, and the notice lists what is accepted. 3MF can be exported but not imported.
+Any other file is refused, and the notice lists what is accepted.
 
 A picture is read by the window itself, so the formats are the ones this system can decode. PNG, JPEG, WebP, GIF, BMP and ICO come in everywhere. AVIF, TIFF and HEIC come in where the system reads them, which the Mac app and Safari do. A format the window cannot read is refused by name, with what to do: save a copy as PNG or JPEG.
 
@@ -169,7 +170,7 @@ A part that arrives below the floor, or tilted, is set down on it.
 
 ## Meshes
 
-STL and OBJ are triangles and not solids, so they come in only as something to look at and measure against. A mesh may have up to 400,000 triangles. A bigger one is refused with a note to simplify it first.
+A mesh is triangles and not a solid, so it comes in as something to look at and measure against. To cut and join one like a part, add it as a body with [Convert files](doc:convert). A mesh may have up to 400,000 triangles. A bigger one is refused with a note to simplify it first.
 
 ## Drawings
 
@@ -188,6 +189,30 @@ Undo takes an import back like any other step. See [undo and redo](doc:undo-redo
     actions: ['import'],
     features: ['import-step'],
     places: ['insert-file'],
+  }),
+  define({
+    id: 'convert',
+    title: 'Convert files',
+    area: 'Files',
+    summary: 'Turn a 3D file into another format, or a mesh into a solid.',
+    keywords: 'convert converter format step stl obj ply 3mf gltf glb iges mesh to solid',
+    body: `Choose Convert files in the right rail and drop files on it, or click to choose them. STEP, IGES, STL, OBJ, PLY, 3MF and glTF are read. Pick what they should become and save each, or all at once. Nothing goes into the project unless you ask.
+
+| Into | For |
+| --- | --- |
+| STEP | Other CAD programs |
+| 3MF | Slicers, with part names |
+| STL | Slicers and anything else |
+| OBJ | 3D programs like Blender |
+| GLB | The web and AR, with colours |
+| PLY | Scans and point tools |
+
+A STEP or IGES file going out as a mesh is cut into triangles; **Detail** sets how finely. A mesh going out as STEP becomes a solid of its triangles where they close: other CAD programs open it, but it is not as smooth as a part drawn there.
+
+**Add as a body** puts a mesh into the project as a solid, so you can cut, fillet and join it. Meshes are read with three.js and shapes with Open CASCADE.
+`,
+    actions: [],
+    features: [],
   }),
   define({
     id: 'reference-image',

@@ -122,8 +122,11 @@ export function NibIsland({
   useEffect(() => {
     if (shown) setHeadWanted(true);
   }, [shown]);
-  // A lesson folds away instead: pushing the card up must not end it.
-  useSwipeAway(shell, shown && view.content?.kind !== 'question', () =>
+  // A lesson folds away instead: pushing the card up must not end it. Work in progress stays:
+  // pushed away, the bar would vanish and the app look frozen while it works.
+  const busy =
+    view.line?.kind === 'task' || view.line?.kind === 'effort' || view.content?.kind === 'tasks';
+  useSwipeAway(shell, shown && !busy && view.content?.kind !== 'question', () =>
     view.content?.kind === 'speech' ? onCollapse() : onClose(),
   );
 

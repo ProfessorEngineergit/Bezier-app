@@ -18,6 +18,8 @@ import type {
 } from '../protocol/wire.ts';
 import { atLeast, ROLES } from '../protocol/wire.ts';
 import { HttpError } from './auth.ts';
+import { clock } from './clock.ts';
+import { MAX_VAULTS, type Space } from './space.ts';
 import type { Store } from './store.ts';
 
 interface Member {
@@ -32,6 +34,8 @@ interface Invite {
   payload: string;
   expiresAt: string;
   uses: number;
+  /** Who invites to what, sealed with the link's secret: shown before an account exists. */
+  note?: string;
 }
 
 export interface View {
@@ -40,6 +44,10 @@ export interface View {
   createdAt: string;
   expiresAt: string;
   label: string;
+  /** Who shared what, sealed with the link's secret (see `Invite.note`). */
+  note?: string;
+  /** Whoever holds the link may add to the vault's comment channels, and to nothing else. */
+  comments?: boolean;
 }
 
 export interface VaultRecord {
@@ -49,15 +57,24 @@ export interface VaultRecord {
   epoch: number;
   members: Record<string, Member>;
   invites: Record<string, Invite>;
+  /**
+   * Live channels that hold comments, not edits: readers and links that allow comments may add
+   * to these. Registered by a writer when a project is shared.
+   */
+  commentChannels?: string[];
   protected: string[];
   usage: number;
   /** Read-only links. Absent in vaults made before there were any. */
   views?: Record<string, View>;
+  /** Who made the vault; its room is theirs (space.ts). Absent in older vaults: the first admin. */
+  owner?: string;
 }
 
 /** Invites stop working after this even if asked to last longer. Links leak. */
-const MAX_INVITE_DAYS = 30;
-const MAX_VAULTS_PER_USER = 256;
+export const MAX_INVITE_DAYS = 30;
+export const MAX_INVITE_USES = 100;
+/** Comment channels a vault may name; a vault is usually one project with one. */
+const MAX_COMMENT_CHANNELS = 64;
 
 /**
  * A sealed value the server keeps for a client. Bounded so a vault record stays small;
@@ -67,21 +84,23 @@ const MAX_SEALED = 32_768;
 
 export class Vaults {
   readonly #store: Store;
-  readonly #quota: number | null;
+  readonly #space: Space;
 
-  constructor(store: Store, quotaBytes: number | null = null) {
+  constructor(store: Store, space: Space) {
     this.#store = store;
-    this.#quota = quotaBytes;
+    this.#space = space;
   }
 
   async create(userId: string, wrappedKey: string, meta: string): Promise<string> {
     checkSealed(wrappedKey, meta);
-    // The quota is per vault, so without this one more vault would always get around it.
-    if ((await this.listFor(userId)).length >= MAX_VAULTS_PER_USER) {
-      throw new HttpError(429, 'You have as many vaults as this server allows.');
+    // Room is per vault, so without this one more vault would always get around it.
+    const room = await this.#space.roomFor(userId);
+    const owned = (await this.listFor(userId)).filter((v) => v.role === 'admin').length;
+    if (owned >= Math.min(room.vaults, MAX_VAULTS)) {
+      throw new HttpError(429, 'You have as many vaults as this server gives each person.');
     }
     const id = toHex(randomBytes(16));
-    const now = new Date().toISOString();
+    const now = clock.iso();
     await this.#save({
       id,
       createdAt: now,
@@ -91,6 +110,7 @@ export class Vaults {
       invites: {},
       protected: [],
       usage: 0,
+      owner: userId,
     });
     return id;
   }
@@ -111,7 +131,7 @@ export class Vaults {
     const record = await this.#mustLoad(vault);
     const member = record.members[userId];
     if (member === undefined) throw new HttpError(404, 'No such vault.');
-    const now = Date.now();
+    const now = clock.now();
     return {
       ...summary(record, member),
       createdAt: record.createdAt,
@@ -145,7 +165,7 @@ export class Vaults {
               label: v.label,
             }))
         : [],
-      usage: { bytes: record.usage, limit: this.#quota },
+      usage: { bytes: record.usage, limit: await this.#space.vaultBytes(ownerOf(record)) },
     };
   }
 
@@ -161,6 +181,34 @@ export class Vaults {
       throw new HttpError(403, `This needs ${at} access; you have ${member.role}.`);
     }
     return member.role;
+  }
+
+  /**
+   * Whether `userId` may add to `channel`: writers anywhere, readers only to comment channels.
+   * Says which it is, so comments can be limited on their own.
+   */
+  async mayAppend(vault: string, userId: string, channel: string): Promise<{ comment: boolean }> {
+    const record = isHexId(vault, 32) ? await this.load(vault) : null;
+    const member = record?.members[userId];
+    if (record === null || member === undefined) throw new HttpError(404, 'No such vault.');
+    const comment = record.commentChannels?.includes(channel) === true;
+    if (!comment && !atLeast(member.role, 'writer')) {
+      throw new HttpError(403, `This needs writer access; you have ${member.role}.`);
+    }
+    return { comment };
+  }
+
+  /** Marks a live channel as the place for comments (see `commentChannels`). */
+  async registerComments(vault: string, writer: string, channel: string) {
+    if (!isHexId(channel, 32)) throw new HttpError(400, 'That is not a channel id.');
+    await this.update(vault, writer, 'writer', (record) => {
+      const channels = new Set(record.commentChannels ?? []);
+      channels.add(channel);
+      if (channels.size > MAX_COMMENT_CHANNELS) {
+        throw new HttpError(429, 'This vault has as many comment channels as it may.');
+      }
+      record.commentChannels = [...channels];
+    });
   }
 
   async setMeta(vault: string, admin: string, meta: string) {
@@ -197,7 +245,7 @@ export class Vaults {
         ...before,
         role: req.role,
         wrappedKey: req.wrappedKey,
-        addedAt: before?.addedAt ?? new Date().toISOString(),
+        addedAt: before?.addedAt ?? clock.iso(),
       };
     });
   }
@@ -253,7 +301,8 @@ export class Vaults {
       throw new HttpError(400, 'That invite is malformed.');
     }
     checkSealed(req.payload);
-    const latest = Date.now() + MAX_INVITE_DAYS * 86_400_000;
+    if (req.note !== undefined) checkSealed(req.note);
+    const latest = clock.now() + MAX_INVITE_DAYS * 86_400_000;
     const expires = Math.min(Date.parse(req.expiresAt) || latest, latest);
     await this.update(vault, admin, 'admin', (record) => {
       if (req.epoch !== record.epoch) {
@@ -263,7 +312,8 @@ export class Vaults {
         role: req.role,
         payload: req.payload,
         expiresAt: new Date(expires).toISOString(),
-        uses: Math.max(1, Math.min(req.uses, 100)),
+        uses: Math.max(1, Math.min(req.uses, MAX_INVITE_USES)),
+        ...(req.note === undefined ? {} : { note: req.note }),
       };
     });
   }
@@ -279,7 +329,7 @@ export class Vaults {
     const record = isHexId(vault, 32) ? await this.load(vault) : null;
     if (record === null) return null;
     const invite = record.invites[await tokenHash(token)];
-    if (invite === undefined || invite.uses < 1 || Date.parse(invite.expiresAt) < Date.now()) {
+    if (invite === undefined || invite.uses < 1 || Date.parse(invite.expiresAt) < clock.now()) {
       return null;
     }
     return invite;
@@ -294,7 +344,7 @@ export class Vaults {
       if (record === null || invite === undefined || invite.uses < 1) {
         throw new HttpError(404, 'This invite is not valid any more.');
       }
-      if (Date.parse(invite.expiresAt) < Date.now()) {
+      if (Date.parse(invite.expiresAt) < clock.now()) {
         throw new HttpError(410, 'This invite has expired. Ask for a new one.');
       }
       invite.uses -= 1;
@@ -307,7 +357,7 @@ export class Vaults {
         ...before,
         role,
         wrappedKey,
-        addedAt: before?.addedAt ?? new Date().toISOString(),
+        addedAt: before?.addedAt ?? clock.iso(),
       };
       await this.#save(record);
       return role;
@@ -321,8 +371,9 @@ export class Vaults {
   async charge(vault: string, bytes: number, write: () => Promise<boolean>): Promise<void> {
     await this.#store.exclusive(`vault:${vault}`, async () => {
       const record = await this.#mustLoad(vault);
-      if (this.#quota !== null && record.usage + bytes > this.#quota) {
-        throw new HttpError(507, 'This vault is full. Ask the server owner for more space.');
+      const limit = await this.#space.vaultBytes(ownerOf(record));
+      if (limit !== null && record.usage + bytes > limit) {
+        throw new HttpError(507, 'This vault is full. Ask whoever runs this server for more room.');
       }
       if (await write()) {
         record.usage += bytes;
@@ -387,4 +438,11 @@ export function checkSealed(...values: string[]): void {
 
 async function tokenHash(token: string): Promise<string> {
   return toHex(await sha256(fromB64(token)));
+}
+
+/** Whose room a vault uses: its maker, or for vaults made before that was kept, the first admin. */
+function ownerOf(record: VaultRecord): string {
+  if (record.owner !== undefined) return record.owner;
+  const admin = Object.entries(record.members).find(([, member]) => member.role === 'admin');
+  return admin?.[0] ?? '';
 }

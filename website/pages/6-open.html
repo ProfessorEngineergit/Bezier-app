@@ -1,0 +1,32 @@
+<!-- {"title":"A shared project","path":"/open/","tab":"","description":"A Bezier project someone shared with you."} -->
+<section class="section section--center hero">
+  <p class="eyebrow">Bezier</p>
+  <div data-state="checking">
+    <h1 class="headline">Opening the link…</h1>
+  </div>
+  <div data-state="ready" hidden>
+    <h1 class="headline" id="title">A shared project.</h1>
+    <p class="lede" id="lede"></p>
+    <div class="hero__actions" id="ways">
+      <a class="button button--accent button--large" href="/download/" id="open-app">Open in Bezier</a>
+      <a class="button button--large" href="https://app.bezier-cad.xyz/" hidden id="open-browser">Open in the browser</a>
+    </div>
+    <p class="hero__small">No Bezier on this computer? <a href="/download/">Download it</a>, free for people. If nothing happens on Open in Bezier, it is not installed yet.</p>
+  </div>
+  <div data-state="ended" hidden>
+    <h1 class="headline">This link has ended.</h1>
+    <p class="lede">It ran out, was used as often as it may be, or was stopped. Ask <span id="ended-who">whoever sent it</span> for a new one.</p>
+  </div>
+  <div data-state="broken" hidden>
+    <h1 class="headline">This link is not whole.</h1>
+    <p class="lede">Part of it went missing on the way, which happens when a link breaks across lines in a mail. Copy all of it, or ask for it again.</p>
+  </div>
+  <div data-state="empty" hidden>
+    <h1 class="headline">Nothing to open here.</h1>
+    <p class="lede">Links from Bezier's Share button lead to this page and open the project they are for.</p>
+    <div class="hero__actions"><a class="button button--large" href="/">What Bezier is</a></div>
+  </div>
+  <p class="hero__small" hidden id="server"></p>
+  <p class="hero__small">The part of the link that opens the project stays in this browser. This page sends it nowhere.</p>
+</section>
+<script src="/assets/open.js" defer></script>

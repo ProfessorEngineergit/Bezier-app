@@ -1,4 +1,5 @@
-# Server data from running it by hand in this folder, and browser-test output.
+# Server data from running it by hand in this folder, browser-test output, and test results.
 /data/
 /playwright-report/
-/test-results/
+/test-/results/
+/results/

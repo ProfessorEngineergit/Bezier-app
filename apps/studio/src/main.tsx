@@ -3,6 +3,7 @@ import { StrictMode } from 'react';
 import { createRoot } from 'react-dom/client';
 import { App } from './App.js';
 import { CollabProvider } from './collab/CollabProvider.js';
+import { takeLinkFromAddress } from './collab/IncomingLink.js';
 import { FirstRunFilm } from './intro/FirstRunFilm.js';
 import { mountIsland } from './island/mount.js';
 import { learnMachineMemory } from './machine-memory.js';
@@ -12,6 +13,7 @@ import { installActivityLog } from './report/activity-log.js';
 import { installLogBuffer } from './report/log-buffer.js';
 import { ReportHost } from './report/ReportHost.js';
 import { StudioWiki } from './StudioWiki.js';
+import { WhatsNew } from './whats-new/WhatsNew.js';
 import './styles.css';
 import './dialogs.css';
 import './menu.css';
@@ -47,6 +49,9 @@ if ('__TAURI_INTERNALS__' in window) {
   }
 }
 
+// A shared link in the address: out of the address bar first, opened once the start page shows.
+takeLinkFromAddress();
+
 // Nib in the title bar, mounted first in his own root, so he can report when the app's root
 // crashes (island/IslandHost.tsx).
 mountIsland();
@@ -58,6 +63,7 @@ createRoot(root).render(
         <NibHost>
           <App />
           <FirstRunFilm />
+          <WhatsNew />
           <ReportHost />
         </NibHost>
       </StudioWiki>

@@ -113,6 +113,20 @@ export async function openInvite(secret: Uint8Array, payload: Uint8Array): Promi
   return gcmOpen(key, payload, 'invite');
 }
 
+/**
+ * A short note that travels with a link (who shares what), sealed with the link's secret so the
+ * page a link leads to can read it and the server cannot.
+ */
+export async function sealNote(secret: Uint8Array, note: object): Promise<string> {
+  const { key } = await inviteMaterial(secret);
+  return toB64(await gcmSeal(key, randomBytes(12), utf8(JSON.stringify(note)), 'note'));
+}
+
+export async function openNote(secret: Uint8Array, sealed: string): Promise<unknown> {
+  const { key } = await inviteMaterial(secret);
+  return JSON.parse(fromUtf8(await gcmOpen(key, fromB64(sealed), 'note')));
+}
+
 // Keeping an identity.
 
 interface ExportedIdentity {

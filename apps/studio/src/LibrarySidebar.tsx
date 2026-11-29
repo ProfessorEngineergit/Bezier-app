@@ -22,6 +22,7 @@ export type LibraryView =
   | 'learn'
   | 'community'
   | 'contribute'
+  | 'collaboration'
   | 'settings'
   | 'shared';
 
@@ -146,7 +147,7 @@ export function LibrarySidebar({
           />
           <span className="library-sidebar__titles">
             <span className="library-sidebar__wordmark">Bezier</span>
-            {/* Under the mark: the build's channel (beta or alpha). */}
+            {/* Under the mark: the channel (beta, or Dev in a development build). */}
             {channel !== 'stable' && <ChannelTag gate={channel} />}
           </span>
         </div>
@@ -218,6 +219,18 @@ export function LibrarySidebar({
           <span>{alpha ? 'Community' : 'Wiki'}</span>
           {alpha && <ChannelTag gate="alpha" />}
         </button>
+        {/* Working together, beside Learn and the wiki rather than inside Settings. */}
+        {
+          <button
+            className="library-nav__item"
+            data-active={view === 'collaboration' ? '' : undefined}
+            onClick={() => onViewChange('collaboration')}
+            type="button"
+          >
+            <PeopleIcon />
+            <span>Collaboration</span>
+          </button>
+        }
         {/* Contribute gets its own entry: the app is unfinished and this is where to report it. */}
         <button
           className="library-nav__item"
@@ -322,6 +335,18 @@ const HomeIcon = () => (
       stroke="currentColor"
       strokeLinecap="round"
       strokeLinejoin="round"
+      strokeWidth="1.4"
+    />
+  </svg>
+);
+
+/** Two people side by side. */
+const PeopleIcon = () => (
+  <svg aria-hidden="true" fill="none" height="16" viewBox="0 0 16 16" width="16">
+    <path
+      d="M6 7.2a2.2 2.2 0 1 0 0-4.4 2.2 2.2 0 0 0 0 4.4ZM2 13.2c0-2.2 1.8-3.8 4-3.8s4 1.6 4 3.8M11 7.4a1.9 1.9 0 1 0-.6-3.7M12 9.6c1.2.4 2 1.6 2 3.1"
+      stroke="currentColor"
+      strokeLinecap="round"
       strokeWidth="1.4"
     />
   </svg>

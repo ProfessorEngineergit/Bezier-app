@@ -1,23 +1,34 @@
-/** Wall thickness and the exploded view: two looks at the model, each opened from the right rail. */
+/**
+ * The right rail's own panels: the converter, wall thickness and the exploded view. Each opens
+ * and closes from its button.
+ */
 
 import { useCallback, useState } from 'react';
 
 export function useAnalysisPanels() {
+  const [converting, setConverting] = useState(false);
   const [walls, setWalls] = useState(false);
   const [exploded, setExploded] = useState(false);
   /** Runs the rail's command `id`; returns whether it was one of these. */
   const activate = useCallback((id: string): boolean => {
-    if (id === 'wall-thickness') setWalls((on) => !on);
+    if (id === 'convert') setConverting((on) => !on);
+    else if (id === 'wall-thickness') setWalls((on) => !on);
     else if (id === 'exploded') setExploded((on) => !on);
     else return false;
     return true;
   }, []);
   return {
     activate,
-    active: [walls ? 'wall-thickness' : '', exploded ? 'exploded' : ''],
+    active: [
+      converting ? 'convert' : '',
+      walls ? 'wall-thickness' : '',
+      exploded ? 'exploded' : '',
+    ],
     panels: {
+      converting,
       walls,
       exploded,
+      onCloseConvert: () => setConverting(false),
       onCloseWalls: () => setWalls(false),
       onCloseExploded: () => setExploded(false),
     },

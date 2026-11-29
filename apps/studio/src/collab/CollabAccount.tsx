@@ -3,6 +3,7 @@
  * contents (projects, history, members) are on the start page under Shared.
  */
 
+import type { ServerInfo } from '@bezier/sync';
 import { useEffect, useState } from 'react';
 import { Group, Row } from '../PrefsControls.js';
 import { Profile } from './CollabConnect.js';
@@ -13,6 +14,7 @@ const ROLE = { reader: 'Can view', writer: 'Can edit', admin: 'Admin' } as const
 export function CollabAccount() {
   const collab = useCollab();
   const [health, setHealth] = useState<string | null>(null);
+  const [limits, setLimits] = useState<string | null>(null);
   const [copied, setCopied] = useState(false);
   const [newVault, setNewVault] = useState('');
   const [passphrase, setPassphrase] = useState('');
@@ -33,6 +35,11 @@ export function CollabAccount() {
       .catch(
         () => live && setHealth('Not reachable right now. Your projects stay on this device.'),
       );
+    // What the server allows, as it says itself (`GET /v1/server`); older servers do not say.
+    fetch(`${server}/v1/server`)
+      .then((r) => (r.ok ? (r.json() as Promise<ServerInfo>) : null))
+      .then((info) => live && info !== null && setLimits(limitsLine(info)))
+      .catch(() => undefined);
     return () => {
       live = false;
     };
@@ -51,7 +58,10 @@ export function CollabAccount() {
     <>
       <Profile />
       <Group label="Server">
-        <Row label={server} note={health ?? 'Checking…'}>
+        <Row
+          label={server}
+          note={limits === null ? (health ?? 'Checking…') : `${health ?? 'Checking…'}. ${limits}`}
+        >
           <button
             className="prefs-button prefs-button--danger"
             onClick={() => void collab.disconnect()}
@@ -163,4 +173,14 @@ export function CollabAccount() {
       )}
     </>
   );
+}
+
+/** The server's limits in a sentence or two, as someone would say them. */
+export function limitsLine(info: ServerInfo): string {
+  const { limits } = info;
+  const room =
+    limits.projectMb === null
+      ? `each person ${limits.projectsPerPerson} projects`
+      : `a project up to ${limits.projectMb >= 1000 ? `${limits.projectMb / 1000} GB` : `${limits.projectMb} MB`}, each person ${limits.projectsPerPerson} of them`;
+  return `It takes up to ${limits.editsPerSecond} edits a second and ${limits.commentsPerMinute} comments a minute from each person, ${room}. Faster than that, Bezier waits a moment and sends the rest.`;
 }

@@ -71,7 +71,6 @@ export const CATEGORIES: readonly {
     group: 'Sharing',
     keywords:
       'share sharing server sync team together invite vault backup machine name branch history presence self-hosted proxmox',
-    gate: 'alpha',
   },
   {
     id: 'community',
@@ -85,7 +84,7 @@ export const CATEGORIES: readonly {
     id: 'updates',
     label: 'Updates',
     group: 'System',
-    keywords: 'stable beta alpha channel invitation code branch git release',
+    keywords: 'stable beta channel branch git release version',
   },
   {
     id: 'mcp',

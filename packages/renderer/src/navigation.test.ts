@@ -141,9 +141,29 @@ describe('pivoting a zoom on the surface under the cursor', () => {
 
   it('keeps the pivot ahead of a wall the eye has come up to, so the next steps go through', () => {
     const out = new Vector3();
-    // A part 40 mm across, the eye half a millimetre from its face: the pivot 2 mm ahead.
-    expect(zoomPivot(eye, target, new Vector3(0, -99.5, 0), 20, out)).toBe(true);
+    // A part 400 mm across, the eye a tenth of a millimetre from its face: the pivot 2 mm ahead.
+    expect(zoomPivot(eye, target, new Vector3(0, -99.9, 0), 200, out)).toBe(true);
     expect(out.y).toBeCloseTo(-98, 6);
+  });
+
+  it('comes up to millimetre details on a part before passing through', () => {
+    const out = new Vector3();
+    // A part 40 mm across, a face half a millimetre ahead: the pivot stays on the face.
+    expect(zoomPivot(eye, target, new Vector3(0, -99.5, 0), 20, out)).toBe(true);
+    expect(out.y).toBeCloseTo(-99.5, 6);
+  });
+
+  it('steps back out from a detail at a usable pace', () => {
+    const out = new Vector3();
+    // Out from half a millimetre before a face of a 40 mm part: the pivot 2 mm ahead, not 0.5.
+    expect(zoomPivot(eye, target, new Vector3(0, -99.5, 0), 20, out, false, true)).toBe(true);
+    expect(out.y).toBeCloseTo(-98, 6);
+  });
+
+  it('never pivots beyond the grid: the zoom stops above it', () => {
+    const out = new Vector3();
+    expect(zoomPivot(eye, target, new Vector3(0, -99.99, 0), 200, out, true)).toBe(true);
+    expect(out.y).toBeCloseTo(-99.99, 6);
   });
 
   it('keeps zooming in fine short of the wall', () => {
@@ -154,7 +174,7 @@ describe('pivoting a zoom on the surface under the cursor', () => {
 
   it('pivots ahead in empty space too, rather than on a point at the eye', () => {
     const out = new Vector3();
-    expect(zoomPivot(eye, new Vector3(0, -99.99, 0), null, 20, out)).toBe(true);
+    expect(zoomPivot(eye, new Vector3(0, -99.99, 0), null, 200, out)).toBe(true);
     expect(out.y).toBeCloseTo(-98, 6);
   });
 });

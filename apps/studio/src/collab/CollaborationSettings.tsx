@@ -56,22 +56,24 @@ function Splash() {
           alt=""
         />
         <div className="collab-splash__devices">
-          <span>Alice · Workshop PC</span>
-          <span>Bob · MacBook</span>
-          <span>Server · at home</span>
+          <span>Johann · Werkstatt-PC</span>
+          <span>Lena · MacBook</span>
+          <span>Server · sees only encrypted data</span>
         </div>
       </div>
       <div className="collab-splash__text">
         <h2>Work on one model together.</h2>
         <p className="prefs-lede">
-          Share projects through a server you run. Everyone works in the same project at the same
-          time and sees each change as it is made. Everyone keeps a full copy and keeps working
-          offline.
+          Share a project with a link, from the Share button above it. Everyone works in the same
+          project at the same time and sees each change as it is made. Everyone keeps a full copy
+          and keeps working offline.
         </p>
         <ul className="collab-splash__points">
           <li>
-            <b>Your server</b>
-            <span>A home server or a small rented one. Bezier runs none for you.</span>
+            <b>The shared server, or yours</b>
+            <span>
+              Anyone may use the shared one. A home server or a rented one works the same.
+            </span>
           </li>
           <li>
             <b>Encrypted before it leaves</b>

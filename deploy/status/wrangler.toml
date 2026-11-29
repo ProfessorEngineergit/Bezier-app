@@ -1,0 +1,14 @@
+# The status page as a Cloudflare Worker: `npx wrangler deploy` from this folder.
+# Before the first deploy: `npx wrangler kv namespace create STATUS` and put its id below.
+name = "bezier-status"
+main = "worker.js"
+compatibility_date = "2026-11-01"
+workers_dev = false
+routes = [{ pattern = "status.bezier-cad.xyz", custom_domain = true }]
+
+[[kv_namespaces]]
+binding = "STATUS"
+id = "1c3cf940008a49058f58df2407cfbd12"
+
+[triggers]
+crons = ["*/5 * * * *"]

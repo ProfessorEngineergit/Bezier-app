@@ -460,6 +460,33 @@
   overflow: auto;
 }
 
+/* Share: the sections apart from each other and from the title. */
+.collab-share {
+  display: grid;
+  gap: var(--pad-lg);
+  margin-top: var(--pad-sm);
+}
+
+.collab-share__backup {
+  border-radius: var(--radius-control);
+  background: var(--surface-control);
+}
+
+/* Share's first step: a name, and a server someone runs folded away under it. */
+.collab-share__first {
+  display: grid;
+  gap: var(--pad);
+}
+
+.collab-share__server summary {
+  cursor: pointer;
+  color: var(--text-dim);
+}
+
+.collab-share__server[open] summary {
+  margin-bottom: var(--pad-sm);
+}
+
 /* Settings → Community: another store's address, with its response below. */
 .community-address {
   display: flex;
@@ -471,4 +498,193 @@
 
 .prefs-switch:disabled {
   opacity: 0.45;
+}
+
+/* Comments (Comments.tsx): the count on the button, threads in the panel, pins on the model. */
+.comments-count {
+  min-width: 16px;
+  padding: 0 5px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font: 600 var(--text-size-badge) / 16px var(--font);
+  text-align: center;
+}
+
+.comments {
+  display: grid;
+  gap: var(--pad-sm);
+  max-height: min(60vh, 520px);
+  padding: 2px 4px 6px;
+  overflow-y: auto;
+}
+
+.comments__note,
+.comments__empty {
+  margin: 0;
+  color: var(--text-dim);
+  font-size: var(--text-size-sm);
+}
+
+.comments__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: var(--pad-xs);
+}
+
+.comments__actions--thread {
+  padding-left: var(--pad-sm);
+}
+
+.comments__name {
+  display: grid;
+  gap: var(--pad-xs);
+  font-size: var(--text-size-sm);
+}
+
+.comments__name label {
+  display: grid;
+  gap: var(--pad-xs);
+}
+
+.comments__composer {
+  display: grid;
+  gap: var(--pad-xs);
+}
+
+.comments__composer textarea {
+  resize: vertical;
+  padding: var(--pad-xs) var(--pad-sm);
+  border: 1px solid var(--line-strong);
+  border-radius: var(--radius-control);
+  background: var(--surface-control);
+  color: var(--text);
+  font: inherit;
+}
+
+.comments__list {
+  display: grid;
+  gap: var(--pad-sm);
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.comment-thread {
+  display: grid;
+  gap: var(--pad-xs);
+  padding: var(--pad-sm);
+  border-radius: var(--radius-control);
+  background: var(--surface-control);
+}
+
+.comment-thread[data-resolved] {
+  opacity: 0.6;
+}
+
+.comment-thread[data-focused] {
+  outline: 1px solid var(--accent);
+}
+
+.comment {
+  display: grid;
+  gap: 2px;
+  padding: 0;
+  border: none;
+  background: none;
+  color: var(--text);
+  font: inherit;
+  text-align: left;
+}
+
+.comment--reply {
+  padding-left: var(--pad-sm);
+  border-left: 2px solid var(--line-strong);
+}
+
+.comment__head {
+  display: flex;
+  gap: var(--pad-xs);
+  align-items: center;
+}
+
+.comment__head small {
+  color: var(--text-dim);
+}
+
+.comment__text {
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+}
+
+.comment-pins {
+  position: absolute;
+  inset: 0;
+  pointer-events: none;
+}
+
+.comment-pin {
+  position: absolute;
+  display: grid;
+  place-items: center;
+  width: 22px;
+  height: 22px;
+  margin: -22px 0 0 -2px;
+  padding: 0;
+  border: 2px solid var(--text-on-accent);
+  border-radius: 11px 11px 11px 2px;
+  background: var(--accent);
+  color: var(--text-on-accent);
+  font: 600 var(--text-size-badge) / 1 var(--font);
+  pointer-events: auto;
+  cursor: pointer;
+}
+
+.comment-pin[data-focused] {
+  transform: scale(1.2);
+}
+
+.comment-pin--inline {
+  position: static;
+  margin: 0;
+  pointer-events: none;
+}
+
+.comment-pick {
+  position: absolute;
+  inset: 0;
+  cursor: crosshair;
+}
+
+.comment-pick__hint {
+  position: absolute;
+  top: var(--pad);
+  left: 50%;
+  margin: 0;
+  padding: var(--pad-xs) var(--pad-sm);
+  border-radius: var(--radius-control);
+  background: var(--surface-control);
+  color: var(--text);
+  font-size: var(--text-size-sm);
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+/* Export, where the sharer did not allow it (ProjectChrome.tsx). */
+.export-refused {
+  display: grid;
+  gap: var(--pad-sm);
+  max-width: 260px;
+  padding: var(--pad);
+}
+
+.export-refused p {
+  margin: 0;
+}
+
+/* Collaboration as a page of the start page, beside Learn: the Settings page's body, centred. */
+.collab-page {
+  max-width: 760px;
+  margin: 0 auto;
+  padding: var(--pad-lg);
 }

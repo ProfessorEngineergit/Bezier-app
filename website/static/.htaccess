@@ -15,6 +15,12 @@ ErrorDocument 404 /404.html
   Header always set X-Content-Type-Options "nosniff"
   Header always set Referrer-Policy "strict-origin-when-cross-origin"
   Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data:; media-src 'self'; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self'; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+  # The page shared links lead to asks the link's server whether it still works: any https
+  # server, since people run their own. It sends no referrer, and loads nothing but its own files.
+  <If "%{REQUEST_URI} =~ m#^/open/#">
+    Header always set Content-Security-Policy "default-src 'self'; img-src 'self' data:; style-src 'self'; script-src 'self'; font-src 'self'; connect-src 'self' https:; frame-ancestors 'none'; base-uri 'none'; form-action 'none'"
+    Header always set Referrer-Policy "no-referrer"
+  </If>
   # Pages and the release list change; fonts, pictures and the film do not.
   <FilesMatch "\.(html|json)$">
     Header set Cache-Control "no-cache"

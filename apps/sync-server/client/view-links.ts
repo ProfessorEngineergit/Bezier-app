@@ -19,9 +19,16 @@ import {
   sealValue,
   serializeKeyring,
 } from '../protocol/crypto.ts';
-import { inviteMaterial, newIdentity, openInvite, sealInvite } from '../protocol/identity.ts';
+import {
+  inviteMaterial,
+  newIdentity,
+  openInvite,
+  sealInvite,
+  sealNote,
+} from '../protocol/identity.ts';
 import type { VaultDetail } from '../protocol/wire.ts';
 import { Connection, SyncError } from './connection.ts';
+import { type LinkNote, parseShareLink, shareLink } from './share-links.ts';
 import type { VaultHandle } from './vault-client.ts';
 
 export interface ViewLink {
@@ -46,12 +53,26 @@ export interface OpenedView {
   readonly vault: VaultHandle;
   readonly branch: string | null;
   readonly project: string | null;
+  /** Whether the link may add comments, as well as look. */
+  readonly comments: boolean;
 }
 
+/**
+ * A link to look at a vault, and with `comments` to comment on it too (`share-links.ts` for the
+ * form). `note` says who shares what, sealed with the link's secret.
+ */
 export async function createViewLink(
   conn: Connection,
   vault: VaultHandle,
-  options: { label: string; days?: number; branch?: string; project?: string },
+  options: {
+    label: string;
+    days?: number;
+    branch?: string;
+    project?: string;
+    comments?: boolean;
+    note?: LinkNote;
+    page?: string;
+  },
 ): Promise<{ link: string; id: string }> {
   const secret = randomBytes(32);
   const { tokenHash } = await inviteMaterial(secret);
@@ -61,13 +82,25 @@ export async function createViewLink(
     expiresAt: new Date(Date.now() + (options.days ?? 30) * 86_400_000).toISOString(),
     label: toB64(await sealValue(vault.keyring, { label: options.label }, 'view')),
     epoch: vault.keyring.current.epoch,
+    ...(options.comments === true ? { comments: true } : {}),
+    ...(options.note === undefined ? {} : { note: await sealNote(secret, options.note) }),
   });
-  const base = conn.baseUrl === '' ? globalThis.location.origin : conn.baseUrl;
-  const extra = new URLSearchParams();
-  if (options.branch !== undefined) extra.set('branch', options.branch);
-  if (options.project !== undefined) extra.set('project', options.project);
-  const tail = extra.size > 0 ? `&${extra.toString()}` : '';
-  return { link: `${base}/#view=${vault.id}.${toB64(secret)}${tail}`, id: tokenHash };
+  const server = conn.baseUrl === '' ? globalThis.location.origin : conn.baseUrl;
+  const link = shareLink('view', server, vault.id, secret, {
+    ...(options.project === undefined ? {} : { project: options.project }),
+    ...(options.branch === undefined ? {} : { branch: options.branch }),
+    ...(options.page === undefined ? {} : { page: options.page }),
+  });
+  return { link, id: tokenHash };
+}
+
+/** Marks a live channel as a project's comments, so readers and comment links may add to it. */
+export async function registerCommentChannel(
+  conn: Connection,
+  vault: VaultHandle,
+  channel: string,
+) {
+  await conn.call('PUT', `/v1/vaults/${vault.id}/comments/${channel}`);
 }
 
 export async function listViewLinks(conn: Connection, vault: VaultHandle): Promise<ViewLink[]> {
@@ -87,22 +120,16 @@ export async function withdrawViewLink(conn: Connection, vault: VaultHandle, id:
   await conn.call('DELETE', `/v1/vaults/${vault.id}/views/${id}`);
 }
 
+/** A read-only link in any form Bezier has written (`share-links.ts`). */
 export function parseViewLink(link: string): ParsedViewLink | null {
-  let url: URL;
-  try {
-    url = new URL(link.trim());
-  } catch {
-    return null;
-  }
-  const params = new URLSearchParams(url.hash.slice(1));
-  const match = /^([0-9a-f]{32})\.([\w-]{43})$/.exec(params.get('view') ?? '');
-  if (match?.[1] === undefined || match[2] === undefined) return null;
+  const parsed = parseShareLink(link);
+  if (parsed === null || parsed.kind !== 'view') return null;
   return {
-    server: url.origin,
-    vault: match[1],
-    secret: fromB64(match[2]),
-    branch: params.get('branch'),
-    project: params.get('project'),
+    server: parsed.server,
+    vault: parsed.vault,
+    secret: parsed.secret,
+    branch: parsed.branch,
+    project: parsed.project,
   };
 }
 
@@ -120,15 +147,18 @@ export async function openViewLink(
   const conn = new Connection(parsed.server, await newIdentity(), fetchImpl, {
     view: { vault: parsed.vault, token },
   });
-  const { payload } = (await conn.call('POST', `/v1/vaults/${parsed.vault}/views/open`, {})) as {
-    payload: string;
-  };
+  const { payload, comments } = (await conn.call(
+    'POST',
+    `/v1/vaults/${parsed.vault}/views/open`,
+    {},
+  )) as { payload: string; comments?: boolean };
   const keyring = await parseKeyring(await openInvite(parsed.secret, fromB64(payload)));
   return {
     conn,
     vault: { id: parsed.vault, name: 'Shared with you', role: 'reader', keyring },
     branch: parsed.branch,
     project: parsed.project,
+    comments: comments === true,
   };
 }
 

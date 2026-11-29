@@ -52,7 +52,7 @@ test('a rotated STEP dropped below the floor is grounded, saved and exported in 
   await page.reload();
   await page.getByRole('button', { name: 'Open Untitled', exact: true }).click();
   await expect(page.locator('canvas.viewport')).toHaveAttribute('data-triangles', '12');
-  await page.locator('.titlebar__export').click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: /^STEP/ }).click();
   const file = readFileSync(await (await download).path(), 'utf8');

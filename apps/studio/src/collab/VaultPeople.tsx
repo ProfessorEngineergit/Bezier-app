@@ -6,6 +6,7 @@
 
 import {
   createViewLink,
+  type InviteInfo,
   listViewLinks,
   type Member,
   type Role,
@@ -27,10 +28,16 @@ export function VaultPeople({
   vault,
   members,
   onChanged,
+  makers = true,
 }: {
   vault: VaultHandle;
   members: readonly Member[];
   onChanged: () => void;
+  /**
+   * Whether links are made here. The Share dialog makes them above and passes false: then this
+   * lists every link still out, invites too, each with Stop.
+   */
+  makers?: boolean;
 }) {
   const collab = useCollab();
   const collabRef = useRef(collab);
@@ -44,6 +51,7 @@ export function VaultPeople({
   const [label, setLabel] = useState('');
   const [view, setView] = useState<string | null>(null);
   const [views, setViews] = useState<readonly ViewLink[]>([]);
+  const [invites, setInvites] = useState<readonly InviteInfo[]>([]);
   const [problem, setProblem] = useState<string | null>(null);
   const [tick, setTick] = useState(0);
 
@@ -54,6 +62,13 @@ export function VaultPeople({
     listViewLinks(collabRef.current.vaultClient().conn, vault)
       .then((v) => live && setViews(v))
       .catch(() => undefined);
+    if (vault.role === 'admin') {
+      collabRef.current
+        .vaultClient()
+        .get(vault.id)
+        .then((info) => live && setInvites(info.invites))
+        .catch(() => undefined);
+    }
     return () => {
       live = false;
     };
@@ -118,38 +133,80 @@ export function VaultPeople({
           </Row>
         ))}
       </Group>
-      {isAdmin && (
-        <Group
-          label="Invite"
-          note="Send the link through a channel you trust. Whoever opens it can join; the server cannot read the key inside it. One use, valid for seven days."
-        >
-          <Row label="Invite link">
-            <span className="collab-inline">
-              <select
-                aria-label="Invite as"
-                className="prefs-select"
-                onChange={(event) => setRole(event.target.value as Role)}
-                value={role}
-              >
-                {ROLES.map(([value, text]) => (
-                  <option key={value} value={value}>
-                    {text}
-                  </option>
-                ))}
-              </select>
+      {!makers && (isAdmin || canWrite) && (invites.length > 0 || views.length > 0) && (
+        <Group label="Links out" note="Each works until the day shown, or until it is stopped.">
+          {invites.map((invite) => (
+            <Row
+              key={invite.id}
+              label={invite.role === 'reader' ? 'Invite to look' : 'Invite to edit'}
+              note={`${invite.uses === 1 ? 'One use' : `${invite.uses} uses`} left, until ${new Date(invite.expiresAt).toLocaleDateString()}`}
+            >
               <button
-                className="prefs-button"
-                data-testid="make-invite"
-                onClick={() =>
-                  void act(async () => setInvite((await client().invite(vault, role)).link))
-                }
+                className="prefs-button prefs-button--danger"
+                data-testid="stop-invite"
+                onClick={() => void act(() => client().withdrawInvite(vault, invite.id))}
                 type="button"
               >
-                Make link
+                Stop
               </button>
-            </span>
-          </Row>
-          {invite !== null && <LinkRow link={invite} testid="invite-link" />}
+            </Row>
+          ))}
+          {views.map((v) => (
+            <Row
+              key={v.id}
+              label={v.label || 'A link to look'}
+              note={`Until ${new Date(v.expiresAt).toLocaleDateString()}`}
+            >
+              <button
+                className="prefs-button prefs-button--danger"
+                data-testid="stop-view-link"
+                onClick={() => void act(() => withdrawViewLink(client().conn, vault, v.id))}
+                type="button"
+              >
+                Stop
+              </button>
+            </Row>
+          ))}
+        </Group>
+      )}
+      {isAdmin && makers && (
+        <Group
+          label={makers ? 'Invite' : 'Add someone directly'}
+          note={
+            makers
+              ? 'Send the link through a channel you trust. Whoever opens it can join; the server cannot read the key inside it. One use, valid for seven days.'
+              : undefined
+          }
+        >
+          {makers && (
+            <Row label="Invite link">
+              <span className="collab-inline">
+                <select
+                  aria-label="Invite as"
+                  className="prefs-select"
+                  onChange={(event) => setRole(event.target.value as Role)}
+                  value={role}
+                >
+                  {ROLES.map(([value, text]) => (
+                    <option key={value} value={value}>
+                      {text}
+                    </option>
+                  ))}
+                </select>
+                <button
+                  className="prefs-button"
+                  data-testid="make-invite"
+                  onClick={() =>
+                    void act(async () => setInvite((await client().invite(vault, role)).link))
+                  }
+                  type="button"
+                >
+                  Make link
+                </button>
+              </span>
+            </Row>
+          )}
+          {makers && invite !== null && <LinkRow link={invite} testid="invite-link" />}
           <Row
             label="Someone already on the server"
             note="Their id, from their Collaboration settings."
@@ -179,7 +236,7 @@ export function VaultPeople({
           </Row>
         </Group>
       )}
-      {canWrite && (
+      {canWrite && makers && (
         <Group
           label="Read-only links"
           note="Whoever has the link can look at every project in this vault and change none. It stops working when withdrawn, after 30 days, or when the vault’s key changes."
@@ -230,17 +287,19 @@ export function VaultPeople({
           ))}
         </Group>
       )}
-      <Group label="Leave">
-        <Row label="Leave this vault" note="Someone has to invite you again to come back.">
-          <button
-            className="prefs-button prefs-button--danger"
-            onClick={() => void act(() => client().removeMember(vault, me ?? '', false))}
-            type="button"
-          >
-            Leave
-          </button>
-        </Row>
-      </Group>
+      {makers && (
+        <Group label="Leave">
+          <Row label="Leave this vault" note="Someone has to invite you again to come back.">
+            <button
+              className="prefs-button prefs-button--danger"
+              onClick={() => void act(() => client().removeMember(vault, me ?? '', false))}
+              type="button"
+            >
+              Leave
+            </button>
+          </Row>
+        </Group>
+      )}
     </div>
   );
 }

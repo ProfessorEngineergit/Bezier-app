@@ -13,8 +13,9 @@ import type { Browser, Page } from '@playwright/test';
 import { addBox, expectSaid, onAlpha, openApp, openItems } from '../app.js';
 import { expect, test } from '../fixtures.js';
 
-const PORT = 18_950;
-const SERVER = `http://127.0.0.1:${PORT}`;
+/** One server per running worker: Chromium and WebKit run at once and must not share one. */
+const BASE_PORT = 18_950;
+let SERVER = '';
 const CODE = 'e2e-enrollment-code-for-collab';
 let server: ChildProcess;
 let data = '';
@@ -25,14 +26,18 @@ test.describe.configure({ mode: 'serial' });
 test.beforeEach(async ({ page }) => onAlpha(page));
 
 test.beforeAll(async () => {
+  const port = BASE_PORT + test.info().parallelIndex * 10;
+  SERVER = `http://127.0.0.1:${port}`;
   data = mkdtempSync(join(tmpdir(), 'bezier-e2e-sync-'));
   server = spawn('node', ['apps/sync-server/server/main.ts', 'serve'], {
     env: {
       ...process.env,
       NODE_NO_WARNINGS: '1',
       BEZIER_SYNC_DATA: data,
-      BEZIER_SYNC_PORT: String(PORT),
+      BEZIER_SYNC_PORT: String(port),
       BEZIER_SYNC_ENROLLMENT: CODE,
+      // Every test browser comes from this one address.
+      BEZIER_SYNC_PUBLIC_RATE: '1000',
     },
     stdio: 'ignore',
   });
@@ -118,16 +123,28 @@ async function joinWith(page: Page, invite: string, name: string, machine: strin
   await expect(page.getByTestId('shared-vault')).not.toHaveCount(0);
 }
 
-/** Shares the first project on the start page from its menu; returns its name. */
-async function shareFirst(page: Page): Promise<string> {
+/**
+ * Shares the first project on the start page from its menu and makes a link of the kind asked
+ * (ShareDialog.tsx: the first link shares the project); returns its name and the link.
+ */
+async function shareFirst(
+  page: Page,
+  access: 'Can edit' | 'Can view and comment' = 'Can edit',
+): Promise<{ name: string; link: string }> {
   await page.getByRole('button', { name: 'All Projects' }).first().click();
   const tile = page.locator('.tile').first();
   const name = (await tile.locator('.tile__name').textContent()) ?? '';
   await tile.getByRole('button', { name: 'More options' }).click();
   await page.getByRole('menuitem', { name: 'Share…' }).click();
-  await page.getByRole('button', { name: 'Share', exact: true }).click();
-  await expect(page.getByRole('heading', { name: `“${name}” is shared` })).toBeVisible();
-  return name;
+  const dialog = page.getByRole('dialog', { name: 'Share project' });
+  await dialog.getByLabel(access).check();
+  // The old read-only link: anyone with it, no name.
+  if (access === 'Can view and comment') await dialog.getByLabel('Anyone with the link').check();
+  await dialog.getByTestId('make-share-link').click();
+  await expect(dialog.getByTestId('share-link')).toHaveValue(/#(join|view)=/, { timeout: 30_000 });
+  const link = await dialog.getByTestId('share-link').inputValue();
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  return { name, link };
 }
 
 /** Opens a shared project from the start page, like any other project. */
@@ -157,11 +174,8 @@ test('two people work in one project at the same time, and branch from a change'
   await connect(page, 'Alice', 'Workshop PC');
 
   // Shared from the project's menu, with an invite for Bob created in the same dialog.
-  const project = await shareFirst(page);
-  await page.getByTestId('make-invite').click();
-  const invite = await page.getByTestId('invite-link').inputValue();
+  const { name: project, link: invite } = await shareFirst(page);
   expect(invite).toMatch(/#join=/);
-  await page.getByRole('button', { name: 'Done' }).click();
   await expect(page.locator('.tile[data-shared]')).toContainText('Shared');
 
   // Bob joins with the link: the project is listed among his and opens like any other.
@@ -221,11 +235,14 @@ test('a reader follows a shared project and cannot change it', async ({ page, br
   await addBox(page);
   await page.getByRole('button', { name: 'Projects' }).click();
   await connect(page, 'Alice', 'Workshop PC');
-  const project = await shareFirst(page);
+  // The Share dialog's links are to edit or to look; a reader in the vault is invited from the
+  // vault's People, as before.
+  const { name: project } = await shareFirst(page);
+  await page.getByTestId('shared-vault').first().click();
+  await page.getByRole('button', { name: 'People' }).click();
   await page.getByLabel('Invite as').selectOption('reader');
   await page.getByTestId('make-invite').click();
   const invite = await page.getByTestId('invite-link').inputValue();
-  await page.getByRole('button', { name: 'Done' }).click();
 
   const carol = await device(browser);
   await joinWith(carol, invite, 'Carol', 'Office');
@@ -252,12 +269,8 @@ test('a read-only link opens in Bezier without an account, to look at only', asy
   await addBox(page);
   await page.getByRole('button', { name: 'Projects' }).click();
   await connect(page, 'Alice', 'Workshop PC');
-  const project = await shareFirst(page);
-  await page.getByLabel('What the link is for').fill('Review');
-  await page.getByTestId('make-view-link').click();
-  const link = await page.getByTestId('view-link').inputValue();
+  const { name: project, link } = await shareFirst(page, 'Can view and comment');
   expect(link).toMatch(/#view=/);
-  await page.getByRole('button', { name: 'Done' }).click();
 
   // Dave has no account: collaboration on, no server, only the link.
   const dave = await device(browser);

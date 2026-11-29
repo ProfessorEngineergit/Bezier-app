@@ -20,10 +20,12 @@ import type {
   RefUpdate,
   RegisterRequest,
   RotateRequest,
+  ServerInfo,
   SessionRequest,
   ViewRequest,
 } from '../protocol/wire.ts';
 import { type Auth, HttpError } from './auth.ts';
+import type { RateLimiter } from './limits.ts';
 import type { Live } from './live.ts';
 import { manifest } from './mirror.ts';
 import type { Presence } from './presence.ts';
@@ -66,6 +68,13 @@ export interface RouteDeps {
   presence: Presence;
   live: Live;
   enrollmentCode: string | undefined;
+  /** Accounts need no code or invite (http.ts). */
+  openRegistration: boolean;
+  /** Whether the caller's address may make another account today. */
+  mayRegister: (req: IncomingMessage) => boolean;
+  /** Comments a minute, per person or per link. */
+  comments: RateLimiter;
+  serverInfo: () => Promise<ServerInfo>;
   maxObjectBytes: number;
   json: <T>(req: IncomingMessage) => Promise<T>;
   raw: (req: IncomingMessage, limit: number) => Promise<Uint8Array>;
@@ -83,7 +92,7 @@ const USER = '([0-9a-f]{32})';
 const CH = '([0-9a-f]{32})';
 
 export function routes(d: RouteDeps): Route[] {
-  const { store, auth, vaults, refs, views, presence, live, json } = d;
+  const { store, auth, vaults, refs, views, presence, live, json, comments } = d;
   const r = (method: string, path: string, handler: Handler, access: Access = 'session'): Route => [
     method,
     new RegExp(`^${path}$`),
@@ -115,6 +124,8 @@ export function routes(d: RouteDeps): Route[] {
       'public',
     ),
 
+    r('GET', '/v1/server', async () => d.serverInfo(), 'public'),
+
     r(
       'POST',
       '/v1/users',
@@ -125,8 +136,12 @@ export function routes(d: RouteDeps): Route[] {
         const byInvite =
           body.invite !== undefined &&
           (await vaults.invite(body.invite.vault, body.invite.token)) !== null;
-        if (!byCode && !byInvite) {
+        if (!byCode && !byInvite && !d.openRegistration) {
           throw new HttpError(403, 'Joining this server needs an invite or the enrollment code.');
+        }
+        // The daily limit is for the open door; a code or an invite is someone's say-so already.
+        if (!byCode && !byInvite && !d.mayRegister(req)) {
+          throw new HttpError(429, 'Enough new accounts from here for today. Try again tomorrow.');
         }
         return auth.register(body.signPublic, body.boxPublic);
       },
@@ -204,11 +219,23 @@ export function routes(d: RouteDeps): Route[] {
       await vaults.withdrawInvite(v, user, hash);
       return {};
     }),
-    r('POST', `${V}/invites/open`, async (req, [v = '']) => {
-      const invite = await vaults.invite(v, (await json<{ token: string }>(req)).token);
-      if (invite === null) throw new HttpError(404, 'This invite is not valid any more.');
-      return { payload: invite.payload, role: invite.role };
-    }),
+    // Open to anyone holding the token, so the page a link leads to can say who invites to what
+    // before an account exists. The payload is sealed with the link's secret.
+    r(
+      'POST',
+      `${V}/invites/open`,
+      async (req, [v = '']) => {
+        const invite = await vaults.invite(v, (await json<{ token: string }>(req)).token);
+        if (invite === null) throw new HttpError(404, 'This invite is not valid any more.');
+        return {
+          payload: invite.payload,
+          role: invite.role,
+          expiresAt: invite.expiresAt,
+          ...(invite.note === undefined ? {} : { note: invite.note }),
+        };
+      },
+      'public',
+    ),
     r('POST', `${V}/invites/claim`, async (req, [v = ''], user) => {
       const body = await json<ClaimRequest>(req);
       return { role: await vaults.claim(v, user, body.token, body.wrappedKey) };
@@ -300,9 +327,31 @@ export function routes(d: RouteDeps): Route[] {
       },
       'view',
     ),
-    r('POST', `${V}/live/${CH}`, async (req, [v = '', ch = ''], user) => {
-      await vaults.require(v, user, 'writer');
-      return { seq: await live.append(v, ch, user, await json<LivePost>(req)) };
+    r(
+      'POST',
+      `${V}/live/${CH}`,
+      async (req, [v = '', ch = ''], user) => {
+        // A link adds only comments, under a short id of its own; a member adds edits as a
+        // writer or comments as anyone in the vault.
+        let author = user;
+        let comment = true;
+        if (user.startsWith('view:')) {
+          const [vault = '', token = ''] = user.slice(5).split('.');
+          if (vault !== v) throw new HttpError(404, 'No such vault.');
+          author = `link-${await views.commenter(v, token, ch)}`;
+        } else {
+          comment = (await vaults.mayAppend(v, user, ch)).comment;
+        }
+        if (comment && !comments.allow(author)) {
+          throw new HttpError(429, 'That is a lot of comments at once. Wait a minute.');
+        }
+        return { seq: await live.append(v, ch, author, await json<LivePost>(req)) };
+      },
+      'view',
+    ),
+    r('PUT', `${V}/comments/${CH}`, async (_req, [v = '', ch = ''], user) => {
+      await vaults.registerComments(v, user, ch);
+      return {};
     }),
     r('PUT', `${V}/live/${CH}/checkpoint`, async (req, [v = '', ch = ''], user) => {
       await vaults.require(v, user, 'writer');
@@ -323,7 +372,13 @@ export function routes(d: RouteDeps): Route[] {
       `${V}/views/open`,
       async (_req, [v = ''], user) => {
         if (!user.startsWith('view:')) throw new HttpError(400, 'Open a link with its token.');
-        return { payload: (await viewOf(v, user)).payload };
+        const view = await viewOf(v, user);
+        return {
+          payload: view.payload,
+          expiresAt: view.expiresAt,
+          comments: view.comments === true,
+          ...(view.note === undefined ? {} : { note: view.note }),
+        };
       },
       'view',
     ),

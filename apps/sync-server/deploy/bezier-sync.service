@@ -17,14 +17,34 @@ Environment=BEZIER_SYNC_DATA=/var/lib/bezier-sync
 EnvironmentFile=-/etc/bezier-sync.env
 ExecStart=/usr/bin/node server/main.ts serve
 Restart=on-failure
+RestartSec=2
 
-# The process needs its data directory and the network, nothing else.
+# The process needs its data directories and the network, nothing else.
 NoNewPrivileges=true
 ProtectSystem=strict
 ProtectHome=true
 PrivateTmp=true
+PrivateDevices=true
+ProtectKernelTunables=true
+ProtectKernelModules=true
+ProtectKernelLogs=true
+ProtectControlGroups=true
+ProtectClock=true
+ProtectHostname=true
+RestrictAddressFamilies=AF_INET AF_INET6 AF_UNIX
+RestrictNamespaces=true
+RestrictRealtime=true
+RestrictSUIDSGID=true
+LockPersonality=true
+SystemCallFilter=@system-service
+SystemCallArchitectures=native
+CapabilityBoundingSet=
+UMask=0077
 ReadWritePaths=/var/lib/bezier-sync
-# ReadWritePaths=/mnt/nas/bezier-sync
+# The copy on a second disk, if there is one (BEZIER_SYNC_REPLICAS in /etc/bezier-sync.env).
+ReadWritePaths=-/var/lib/bezier-replica
+MemoryMax=768M
+TasksMax=256
 
 [Install]
 WantedBy=multi-user.target

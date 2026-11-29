@@ -30,6 +30,11 @@
 		file_server
 	}
 	handle {
-		reverse_proxy sync:8787
+		reverse_proxy sync:8787 {
+			# Live sockets survive a configuration reload for five minutes, and a day-old one is
+			# closed; the app reconnects and continues from its last edit number.
+			stream_close_delay 5m
+			stream_timeout 24h
+		}
 	}
 }

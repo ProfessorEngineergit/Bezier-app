@@ -25,6 +25,11 @@ export interface LiveSyncOptions<Doc, Op> {
   /** Whether this device may send edits and write checkpoints. */
   canWrite: boolean;
   /**
+   * Whether it writes checkpoints, when it may send. False for a reader or a link adding
+   * comments: they send, and a writer keeps the checkpoints.
+   */
+  checkpoints?: boolean;
+  /**
    * Others' edits arrived: show `target`. Awaited before anything else is taken in, so the
    * app never has two of these running.
    */
@@ -186,7 +191,8 @@ export class LiveSync<Doc, Op> {
   async #maybeCheckpoint(before: number): Promise<void> {
     const every = this.#options.checkpointEvery ?? 100;
     const now = this.#state.seq;
-    if (!this.#options.canWrite || Math.floor(now / every) === Math.floor(before / every)) return;
+    const writes = this.#options.canWrite && this.#options.checkpoints !== false;
+    if (!writes || Math.floor(now / every) === Math.floor(before / every)) return;
     await this.#options.channel.checkpoint(now, this.#state.confirmed).catch(() => undefined);
   }
 

@@ -1,0 +1,250 @@
+/**
+ * Sharing with the Share button and opening what it makes, as people do it: Johann shares from
+ * the title bar with nothing set up, Lena joins with the link and is in the project, Carol opens a
+ * link to look and comment and can change nothing, a stopped link says so. (Links running out
+ * are checked on the server: apps/sync-server/client/share-links.test.ts.)
+ * The link leads to the website's page; here the page's hand-over is the app's address with the
+ * same fragment, which is what the page does.
+ */
+
+import { type ChildProcess, spawn } from 'node:child_process';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import type { Browser, Page } from '@playwright/test';
+import { addBox, expectSaid, onBeta, openApp } from '../app.js';
+import { expect, test } from '../fixtures.js';
+
+/** One server per running worker: Chromium and WebKit run at once and must not share one. */
+const BASE_PORT = 18_952;
+let SERVER = '';
+const CODE = 'e2e-enrollment-code-for-share-links';
+let server: ChildProcess;
+let data = '';
+
+test.describe.configure({ mode: 'serial' });
+test.beforeEach(async ({ page }) => onBeta(page));
+
+test.beforeAll(async () => {
+  const port = BASE_PORT + test.info().parallelIndex * 10;
+  SERVER = `http://127.0.0.1:${port}`;
+  data = mkdtempSync(join(tmpdir(), 'bezier-e2e-share-'));
+  server = spawn('node', ['apps/sync-server/server/main.ts', 'serve'], {
+    env: {
+      ...process.env,
+      NODE_NO_WARNINGS: '1',
+      BEZIER_SYNC_DATA: data,
+      BEZIER_SYNC_PORT: String(port),
+      BEZIER_SYNC_ENROLLMENT: CODE,
+      // Every test browser comes from this one address.
+      BEZIER_SYNC_PUBLIC_RATE: '1000',
+    },
+    stdio: 'ignore',
+  });
+  await expect
+    .poll(() =>
+      fetch(`${SERVER}/v1/health`)
+        .then((r) => r.status)
+        .catch(() => 0),
+    )
+    .toBe(200);
+});
+
+test.afterAll(() => {
+  server.kill();
+  rmSync(data, { recursive: true, force: true });
+});
+
+async function device(browser: Browser): Promise<Page> {
+  const context = await browser.newContext({ viewport: { width: 1280, height: 800 } });
+  const page = await context.newPage();
+  await onBeta(page);
+  await page.addInitScript(() => {
+    if (window !== window.top) return;
+    localStorage.setItem('bezier.nib', JSON.stringify({ met: true, guides: [] }));
+    localStorage.setItem(
+      'bezier.nib.offered',
+      JSON.stringify(['design', 'visualize', 'drawings', 'simulation']),
+    );
+    localStorage.setItem('bezier.tip.wiki', 'dismissed');
+  });
+  return page;
+}
+
+/** What the page on bezier-cad.xyz does with a link: the app's address, the same fragment. */
+const handOver = (link: string) => `/${link.slice(link.indexOf('#'))}`;
+
+/** Johann's first share: the button, a name, his own server, then a link of the kind asked. */
+async function shareFirstTime(page: Page): Promise<void> {
+  await page.getByTestId('share-button').click();
+  const dialog = page.getByRole('dialog', { name: 'Share project' });
+  await dialog.getByLabel('Your name').fill('Johann');
+  await dialog.getByText('Use a server you run').click();
+  await dialog.getByLabel('Server address').fill(SERVER);
+  await dialog.getByLabel('Enrollment code').fill(CODE);
+  await dialog.getByRole('button', { name: 'Continue' }).click();
+  await expect(dialog.getByTestId('make-share-link')).toBeVisible();
+}
+
+async function makeLink(
+  page: Page,
+  access: 'Can edit' | 'Can view and comment',
+  who: 'Only people I let in' | 'Anyone with the link' = 'Anyone with the link',
+  mayExport = true,
+) {
+  const dialog = page.getByRole('dialog', { name: 'Share project' });
+  await dialog.getByLabel(access).check();
+  if (access === 'Can view and comment') {
+    await dialog.getByLabel(who).check();
+    await dialog.getByLabel('May export the model').setChecked(mayExport);
+  }
+  await dialog.getByTestId('make-share-link').click();
+  const field = dialog.getByTestId('share-link');
+  await expect(field).toHaveValue(/^https:\/\/bezier-cad\.xyz\/open\/#/, { timeout: 30_000 });
+  return field.inputValue();
+}
+
+test('one button shares, and the link brings Lena into the project', async ({ page, browser }) => {
+  await openApp(page);
+  await addBox(page);
+  await shareFirstTime(page);
+  const link = await makeLink(page, 'Can edit');
+  expect(link).toMatch(/#join=[0-9a-f]{32}\.[\w-]{43}&s=/);
+  // The account lives on this device only until it is backed up; the dialog says so once.
+  await expect(page.getByText('Save a backup of your account')).toBeVisible();
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  const lena = await device(browser);
+  await lena.goto(handOver(link));
+  // The secret leaves the address bar at once.
+  await expect.poll(() => lena.evaluate(() => window.location.hash)).toBe('');
+  const invite = lena.getByRole('dialog', { name: 'A shared project' });
+  await expect(invite).toContainText('Johann invites you to “Untitled”');
+  await invite.getByLabel('Your name').fill('Lena');
+  await invite.getByTestId('open-shared-link').click();
+  await expect(lena.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
+  await expect(lena.getByTestId('project-people')).toContainText('Live', { timeout: 30_000 });
+  await expect(page.getByTestId('project-people')).toContainText('Lena', { timeout: 30_000 });
+  await lena.context().close();
+});
+
+test('a link to look opens without an account, changes nothing, and ends when stopped', async ({
+  page,
+  browser,
+}) => {
+  await openApp(page);
+  await addBox(page);
+  await shareFirstTime(page);
+  const link = await makeLink(page, 'Can view and comment', 'Anyone with the link', false);
+  expect(link).toMatch(/#view=/);
+
+  const carol = await device(browser);
+  await carol.goto(handOver(link));
+  const shared = carol.getByRole('dialog', { name: 'A shared project' });
+  await expect(shared).toContainText('Johann shares “Untitled” with you');
+  await expect(shared).toContainText('look at it and comment');
+  await shared.getByTestId('open-shared-link').click();
+  await expect(carol.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
+  await expectSaid(carol, 'View only');
+  // Johann did not allow exports: the menu says so instead.
+  await carol.getByRole('button', { name: 'Export' }).click();
+  await expect(carol.getByText('has not allowed exporting it')).toBeVisible();
+  await carol.getByRole('button', { name: 'Close' }).click();
+
+  // Johann stops it: the next one to open it is told, and gets nothing.
+  const dialog = page.getByRole('dialog', { name: 'Share project' });
+  await dialog.getByTestId('stop-view-link').first().click();
+  await expect(dialog.getByTestId('stop-view-link')).toHaveCount(0);
+  const late = await device(browser);
+  await late.goto(handOver(link));
+  await expect(late.getByRole('dialog', { name: 'A shared project' })).toContainText(
+    'This link has ended',
+  );
+  await carol.context().close();
+  await late.context().close();
+});
+
+test('a comment on the model reaches the owner, who answers and resolves it', async ({
+  page,
+  browser,
+}) => {
+  await openApp(page);
+  await addBox(page);
+  await shareFirstTime(page);
+  const link = await makeLink(page, 'Can view and comment');
+  await page.getByRole('button', { name: 'Done' }).click();
+
+  const carol = await device(browser);
+  await carol.goto(handOver(link));
+  await carol
+    .getByRole('dialog', { name: 'A shared project' })
+    .getByTestId('open-shared-link')
+    .click();
+  await expect(carol.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
+  await carol.getByTestId('comments-button').click();
+  // Carol has no account: her name, once, for her comments.
+  await carol.getByLabel('Your name, shown with your comments').fill('Carol');
+  await carol.getByRole('button', { name: 'Go on' }).click();
+  await carol.getByTestId('comment-on-model').click();
+  const box = await carol.locator('canvas.viewport').boundingBox();
+  if (box === null) throw new Error('no view');
+  await carol
+    .getByTestId('comment-pick')
+    .click({ position: { x: box.width / 2, y: box.height / 2 } });
+  await carol.getByLabel('Comment on this spot').fill('Could this wall be 1 mm thicker?');
+  await carol.getByTestId('send-comment').click();
+  await expect(carol.locator('.comment-pin').first()).toBeVisible();
+
+  // Johann sees it arrive, with the count on the button, and answers.
+  await expect(page.getByTestId('comments-button')).toContainText('1', { timeout: 30_000 });
+  await page.getByTestId('comments-button').click();
+  const thread = page.locator('.comment-thread').first();
+  await expect(thread).toContainText('Carol');
+  await expect(thread).toContainText('Could this wall be 1 mm thicker?');
+  await thread.getByRole('button', { name: 'Answer' }).click();
+  await thread.getByLabel('Answer').fill('Done, it is 3 mm now.');
+  await thread.getByTestId('send-comment').click();
+  await thread.getByTestId('resolve-comment').click();
+  await expect(page.getByTestId('comments-button')).not.toContainText('1');
+
+  // Carol sees the answer and the thread resolved.
+  const hers = carol.locator('.comment-thread').first();
+  await expect(hers).toContainText('Done, it is 3 mm now.', { timeout: 30_000 });
+  await expect(hers).toHaveAttribute('data-resolved', '');
+  await carol.context().close();
+});
+
+test('people let in by name are listed and one can be removed alone', async ({ page, browser }) => {
+  await openApp(page);
+  await addBox(page);
+  await shareFirstTime(page);
+  const link = await makeLink(page, 'Can view and comment', 'Only people I let in');
+  expect(link).toMatch(/#join=/);
+
+  const dave = await device(browser);
+  await dave.goto(handOver(link));
+  const invite = dave.getByRole('dialog', { name: 'A shared project' });
+  await expect(invite).toContainText('look at it and comment, with your name');
+  await invite.getByLabel('Your name').fill('Dave');
+  await invite.getByTestId('open-shared-link').click();
+  await expect(dave.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
+  await expectSaid(dave, 'View only');
+
+  // In Johann's dialog Dave is a person of his own, and goes alone.
+  const dialog = page.getByRole('dialog', { name: 'Share project' });
+  await dialog.getByRole('button', { name: 'Done' }).click();
+  await page.getByTestId('share-button').click();
+  const people = page.getByRole('dialog', { name: 'Share project' });
+  await expect(people.getByRole('heading', { name: 'People' }).locator('..')).toContainText(
+    'Dave',
+    {
+      timeout: 30_000,
+    },
+  );
+  await people.getByTestId('remove-member').click();
+  await expect(people.getByTestId('remove-member')).toHaveCount(0, { timeout: 30_000 });
+  await expect(people.getByRole('heading', { name: 'People' }).locator('..')).not.toContainText(
+    'Dave',
+  );
+  await dave.context().close();
+});

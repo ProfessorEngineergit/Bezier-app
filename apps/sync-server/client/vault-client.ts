@@ -19,7 +19,14 @@ import {
   sealValue,
   serializeKeyring,
 } from '../protocol/crypto.ts';
-import { inviteMaterial, openInvite, sealInvite, unwrap, wrapFor } from '../protocol/identity.ts';
+import {
+  inviteMaterial,
+  openInvite,
+  sealInvite,
+  sealNote,
+  unwrap,
+  wrapFor,
+} from '../protocol/identity.ts';
 import type {
   InviteInfo,
   InviteOpenResponse,
@@ -28,6 +35,7 @@ import type {
   VaultSummary,
 } from '../protocol/wire.ts';
 import { type Connection, SyncError } from './connection.ts';
+import { type LinkNote, parseShareLink, shareLink } from './share-links.ts';
 
 export interface VaultHandle {
   readonly id: string;
@@ -181,7 +189,21 @@ export class VaultClient {
    * browser, so the link is the only secret: whoever holds it can join, the server
    * holding the sealed keyring cannot.
    */
-  async invite(vault: VaultHandle, role: Role, options: { days?: number; uses?: number } = {}) {
+  /**
+   * An invite link (`share-links.ts`). `note` (who invites to what) is sealed with the link's
+   * secret, so the page the link leads to can say it and the server cannot read it.
+   */
+  async invite(
+    vault: VaultHandle,
+    role: Role,
+    options: {
+      days?: number;
+      uses?: number;
+      note?: LinkNote;
+      project?: string;
+      page?: string;
+    } = {},
+  ) {
     const secret = randomBytes(32);
     const { tokenHash } = await inviteMaterial(secret);
     const days = options.days ?? 7;
@@ -192,9 +214,16 @@ export class VaultClient {
       expiresAt: new Date(Date.now() + days * 86_400_000).toISOString(),
       uses: options.uses ?? 1,
       epoch: vault.keyring.current.epoch,
+      ...(options.note === undefined ? {} : { note: await sealNote(secret, options.note) }),
     });
-    const base = this.conn.baseUrl === '' ? globalThis.location.origin : this.conn.baseUrl;
-    return { link: `${base}/#join=${vault.id}.${toB64(secret)}`, id: tokenHash };
+    const server = this.conn.baseUrl === '' ? globalThis.location.origin : this.conn.baseUrl;
+    return {
+      link: shareLink('join', server, vault.id, secret, {
+        ...(options.project === undefined ? {} : { project: options.project }),
+        ...(options.page === undefined ? {} : { page: options.page }),
+      }),
+      id: tokenHash,
+    };
   }
 
   async withdrawInvite(vault: VaultHandle, id: string): Promise<void> {
@@ -233,10 +262,13 @@ export class VaultClient {
   }
 }
 
-export function parseInviteLink(link: string): { vault: string; secret: Uint8Array } | null {
-  const match = /#join=([0-9a-f]{32})\.([\w-]{43})$/.exec(link.trim());
-  if (match?.[1] === undefined || match[2] === undefined) return null;
-  return { vault: match[1], secret: fromB64(match[2]) };
+/** An invite in any form Bezier has written (`share-links.ts`), with the server it is for. */
+export function parseInviteLink(
+  link: string,
+): { vault: string; secret: Uint8Array; server: string } | null {
+  const parsed = parseShareLink(link);
+  if (parsed === null || parsed.kind !== 'join') return null;
+  return { vault: parsed.vault, secret: parsed.secret, server: parsed.server };
 }
 
 async function profileName(keyring: Keyring, sealed: string): Promise<string | null> {

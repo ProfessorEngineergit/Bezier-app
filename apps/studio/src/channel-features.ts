@@ -34,12 +34,6 @@ export const CHANNEL_FEATURES: readonly ChannelFeature[] = [
     gate: 'alpha',
   },
   {
-    id: 'collaboration',
-    name: 'Collaboration',
-    summary: 'Share projects and work on one model together, live, end-to-end encrypted.',
-    gate: 'alpha',
-  },
-  {
     id: 'self-hosting',
     name: 'Your own servers',
     summary: 'Run the sync server or a community store yourself and point Bezier at it.',

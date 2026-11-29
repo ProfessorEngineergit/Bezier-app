@@ -108,6 +108,12 @@ export class ShapeFiles {
     return attempt('io-failed', 'This IGES file could not be read.', read);
   }
 
+  async importMesh(stl: Uint8Array): Promise<KernelResult<ShapeId>> {
+    // The same sewing as IGES surfaces (`iges.ts`): closed where the triangles close.
+    const read = () => this.#with.track(solidsFromIges(this.#occt, this.#occt.importStl(stl)));
+    return attempt('io-failed', 'This mesh could not be read as a shape.', read);
+  }
+
   /** The flat faces of a shape as outlines on their planes (`face-outlines.ts`). */
   async flatOutlines(shape: ShapeId): Promise<KernelResult<FaceOutline[]>> {
     const read = () => faceOutlines(this.#occt, this.#with.resolve(shape));

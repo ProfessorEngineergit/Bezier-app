@@ -7,6 +7,7 @@
 import { toB64 } from '../protocol/bytes.ts';
 import { type Identity, loginMessage, sign } from '../protocol/identity.ts';
 import type { ErrorBody, PublicUser, RefEntry, SessionResponse } from '../protocol/wire.ts';
+import { LiveSocket } from './live-socket.ts';
 
 /** A failed request, with a human-readable message and the HTTP status. */
 export class SyncError extends Error {
@@ -47,6 +48,33 @@ export class Connection {
     this.view = options.view ?? null;
     // Wrapped, because a browser's fetch throws when called as a method of another object.
     this.#fetch = (input, init) => fetchImpl(input, init);
+  }
+
+  #live: LiveSocket | null = null;
+
+  /**
+   * This device's live connection to the server, shared by every open project; null for a
+   * read-only link, which has no session to log in with.
+   */
+  liveSocket(): LiveSocket | null {
+    if (this.view !== null) return null;
+    if (this.#live === null) {
+      const base = this.baseUrl === '' ? (globalThis.location?.origin ?? '') : this.baseUrl;
+      if (base === '') return null;
+      this.#live = new LiveSocket({
+        url: `${base.replace(/^http/, 'ws')}/v1/live/socket`,
+        token: async (refresh) => {
+          if (refresh || this.#token === null) await this.login();
+          return this.#token ?? '';
+        },
+      });
+    }
+    return this.#live;
+  }
+
+  /** The session token, for the live socket's first message; null before logging in. */
+  get sessionToken(): string | null {
+    return this.#token;
   }
 
   /** Makes this identity known to the server. Needs the enrollment code or an invite. */

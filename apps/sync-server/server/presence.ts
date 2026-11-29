@@ -10,6 +10,7 @@
 import { isHexId } from '../protocol/bytes.ts';
 import type { PresenceEntry } from '../protocol/wire.ts';
 import { HttpError } from './auth.ts';
+import { clock } from './clock.ts';
 import { checkSealed } from './vaults.ts';
 
 /** A heartbeat lasts at most this long. Long enough to survive a missed beat, no more. */
@@ -51,7 +52,7 @@ export class Presence {
       throw new HttpError(429, 'Too many devices are active in this vault.');
     }
     const seconds = Math.max(5, Math.min(MAX_TTL_S, Number(ttl) || 60));
-    beats.set(device, { userId, sealed, expires: Date.now() + seconds * 1000 });
+    beats.set(device, { userId, sealed, expires: clock.now() + seconds * 1000 });
   }
 
   leave(vault: string, userId: string, device: string): void {
@@ -72,7 +73,7 @@ export class Presence {
       beats = new Map();
       this.#vaults.set(vault, beats);
     }
-    const now = Date.now();
+    const now = clock.now();
     for (const [device, b] of beats) if (b.expires < now) beats.delete(device);
     return beats;
   }

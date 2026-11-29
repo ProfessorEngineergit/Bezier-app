@@ -27,7 +27,7 @@ services:
       # Caddy sets X-Forwarded-For; the rate limit needs the real address.
       BEZIER_SYNC_TRUST_PROXY: "1"
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/v1/health"]
+      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:8787/readyz"]
       interval: 1m
 
   caddy:

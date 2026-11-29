@@ -17,6 +17,7 @@
 import { isHexId } from '../protocol/bytes.ts';
 import type { LiveCheckpoint, LiveEditEntry, LivePoll, LivePost } from '../protocol/wire.ts';
 import { HttpError } from './auth.ts';
+import { clock } from './clock.ts';
 import type { Store } from './store.ts';
 
 /** Edits kept behind the latest checkpoint, for devices that were away a short while. */
@@ -50,6 +51,8 @@ interface Channel {
   /** Edit id to number: how a resent edit is recognised and not recorded twice. */
   ids: Map<string, number>;
   waiters: Set<() => void>;
+  /** Live connections watching the project (ws.ts); told of every new edit, and kept until they go. */
+  watchers: Set<() => void>;
 }
 
 export class Live {
@@ -88,7 +91,7 @@ export class Live {
         seq,
         id: body.id,
         user,
-        at: new Date().toISOString(),
+        at: clock.iso(),
         ...(sealed !== null ? { sealed } : object !== null ? { object } : {}),
       };
       await this.#store.writeJson(`${dir(vault, channel)}/${seq}.json`, entry);
@@ -97,6 +100,7 @@ export class Live {
       ch.ids.set(body.id, seq);
       for (const wake of ch.waiters) wake();
       ch.waiters.clear();
+      for (const watch of ch.watchers) watch();
       return seq;
     });
   }
@@ -194,7 +198,7 @@ export class Live {
     if (this.#channels.size <= MAX_CHANNELS) return;
     for (const [k, loading] of this.#channels) {
       void loading.then((ch) => {
-        if (ch.waiters.size === 0) this.#channels.delete(k);
+        if (ch.waiters.size === 0 && ch.watchers.size === 0) this.#channels.delete(k);
       });
       return;
     }
@@ -220,7 +224,18 @@ export class Live {
       checkpoint,
       ids,
       waiters: new Set(),
+      watchers: new Set(),
     };
+  }
+
+  /**
+   * Calls `listener` after every new edit in the project until the returned function is called.
+   * For live connections, which then read what is new themselves.
+   */
+  async watch(vault: string, channel: string, listener: () => void): Promise<() => void> {
+    const ch = await this.#channel(vault, channel);
+    ch.watchers.add(listener);
+    return () => ch.watchers.delete(listener);
   }
 
   /** Forgets what is in memory for a vault that was deleted. */

@@ -161,6 +161,8 @@ export interface InviteRequest {
   expiresAt: string;
   uses: number;
   epoch: number;
+  /** Who invites to what, sealed with the link secret (`sealNote`). */
+  note?: string;
 }
 
 export interface ViewRequest {
@@ -170,6 +172,29 @@ export interface ViewRequest {
   expiresAt: string;
   label: string;
   epoch: number;
+  /** The link may add comments, as well as look. */
+  comments?: boolean;
+  /** Who shared what, sealed with the link secret (`sealNote`). */
+  note?: string;
+}
+
+/** What a server says about itself (`GET /v1/server`), for the app to show. */
+export interface ServerInfo {
+  version: string;
+  /** Anyone may make an account, up to `accountsPerDay` from one address. */
+  open: boolean;
+  limits: {
+    editsPerSecond: number;
+    editBurst: number;
+    commentsPerMinute: number;
+    accountsPerDay: number;
+    /** Room for each project, in megabytes; null when not limited. */
+    projectMb: number | null;
+    projectsPerPerson: number;
+    inviteDays: number;
+    inviteUses: number;
+    viewLinkDays: number;
+  };
 }
 
 export interface PresenceEntry {
@@ -236,6 +261,16 @@ export interface MirrorManifest {
 export interface InviteOpenResponse {
   payload: string;
   role: Role;
+  expiresAt: string;
+  note?: string;
+}
+
+/** What a read-only link opens to (`views/open`). */
+export interface ViewOpenResponse {
+  payload: string;
+  expiresAt: string;
+  comments: boolean;
+  note?: string;
 }
 
 export interface ClaimRequest {

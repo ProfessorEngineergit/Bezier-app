@@ -424,6 +424,13 @@ export interface GeometryKernel {
   importIges(data: string): Promise<KernelResult<ShapeId>>;
 
   /**
+   * A mesh (binary STL) as a shape: its triangles sewn into a closed solid where they close, kept
+   * as faces where they do not. One face per triangle, so meant for passing a mesh on as STEP,
+   * not for modelling.
+   */
+  importMesh(stl: Uint8Array): Promise<KernelResult<ShapeId>>;
+
+  /**
    * The shape stored under `key` (a `textKey`), or null. Asked before `importStep` so a stored
    * file's text (241 MB for the Voron) is never sent to the worker.
    */

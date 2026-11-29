@@ -1,6 +1,6 @@
 {
   "name": "@bezier/desktop",
-  "version": "1.0.1",
+  "version": "1.5.0",
   "private": true,
   "description": "The same application, in a native window",
   "license": "GPL-3.0-or-later",

@@ -12,9 +12,11 @@
  * in JSON).
  */
 
+import { readMeshFile, writeMeshFile } from '@bezier/renderer';
 import { invoke, isTauri } from '@tauri-apps/api/core';
 import { useCallback, useEffect, useState } from 'react';
 import { askQuestion } from './ask-question.js';
+import { formatOf } from './convert/convert.js';
 import { carriesFiles, looksImportable } from './drag-files.js';
 import { IMAGE_EXTENSIONS, looksLikeImage } from './image/image-read.js';
 import { importTooLarge } from './machine-memory.js';
@@ -90,6 +92,20 @@ function startBuilding(
   return { stop: () => window.clearInterval(timer) };
 }
 
+/** Imports the `File` in its detail into the open project, as a drop would. */
+export const IMPORT_FILE_EVENT = 'bezier:import-file';
+
+/** Meshes come in as references; STL and OBJ as they are, the others through STL. */
+const MESHES = ['.stl', '.obj', '.ply', '.3mf', '.glb', '.gltf'];
+
+async function asStlOrObj(name: string, bytes: Uint8Array): Promise<[string, Uint8Array]> {
+  const format = formatOf(name);
+  if (format === 'stl' || format === 'obj' || format === null) return [name, bytes];
+  if (format === 'step' || format === 'iges') return [name, bytes];
+  const mesh = await readMeshFile(format, bytes);
+  return [name.replace(/\.[^.]+$/, '.stl'), await writeMeshFile(mesh, 'stl')];
+}
+
 /** File extensions worth attempting. */
 const ACCEPTED = [
   '.step',
@@ -98,6 +114,10 @@ const ACCEPTED = [
   '.iges',
   '.stl',
   '.obj',
+  '.ply',
+  '.3mf',
+  '.glb',
+  '.gltf',
   '.dxf',
   '.svg',
   '.bezier',
@@ -167,7 +187,7 @@ export function useTransfer({
             ? 'project'
             : name.endsWith('.dxf') || name.endsWith('.svg')
               ? 'drawing'
-              : name.endsWith('.stl') || name.endsWith('.obj')
+              : MESHES.some((extension) => name.endsWith(extension))
                 ? 'mesh'
                 : 'solid';
       // Ask first when the machine likely lacks the memory, rather than let the OS kill the app
@@ -215,7 +235,7 @@ export function useTransfer({
                 : kind === 'project'
                   ? await importProject(file.name, new TextDecoder().decode(bytes))
                   : kind === 'mesh'
-                    ? await importMesh(file.name, bytes)
+                    ? await importMesh(...(await asStlOrObj(file.name, bytes)))
                     : kind === 'drawing'
                       ? await importDrawing(file.name, new TextDecoder().decode(bytes))
                       : await importStep(file.name, new TextDecoder().decode(bytes));
@@ -238,7 +258,10 @@ export function useTransfer({
                     : kind === 'projects'
                       ? { detail: 'As new projects in All Projects.' }
                       : kind === 'mesh'
-                        ? { detail: 'As a reference mesh to model against.' }
+                        ? {
+                            detail:
+                              'As a reference mesh to model against. To cut and join it as a solid, add it through Convert files on the right.',
+                          }
                         : kind === 'drawing'
                           ? { detail: 'As a sketch on the XY plane.' }
                           : {}),
@@ -352,6 +375,11 @@ export function useTransfer({
   // name and a read token.
   useEffect(() => {
     const onImport = () => pickFile();
+    // A file handed over from elsewhere in the app, as the converter's "Add as a body".
+    const onFile = (event: Event) => {
+      const file = (event as CustomEvent<unknown>).detail;
+      if (file instanceof File) void receive(file);
+    };
     const target = window as Window & {
       __bezierImport?: (name: string, token: string) => void;
       /** Files the shell received before this was set up (opened from a file manager at start). */
@@ -371,8 +399,10 @@ export function useTransfer({
     for (const [name, token] of target.__bezierPending ?? []) target.__bezierImport(name, token);
     delete target.__bezierPending;
     window.addEventListener('bezier:import', onImport);
+    window.addEventListener(IMPORT_FILE_EVENT, onFile);
     return () => {
       window.removeEventListener('bezier:import', onImport);
+      window.removeEventListener(IMPORT_FILE_EVENT, onFile);
       delete target.__bezierImport;
     };
   }, [pickFile, receive, notify]);

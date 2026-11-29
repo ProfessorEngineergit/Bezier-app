@@ -223,4 +223,3 @@ name, and the server's setup files to download. With it on:
 | **Comparing branch versions between members** | Would let a member notice a rollback their own device never saw the newer side of. |
 | **Live edits on the mirror** | A mirror copies objects and branch heads; live channels are not mirrored yet, so a mirror has each project as of its last checkpoint. |
 | **Seeing others' cursors and selections** | Presence says who is in a project and on which machine, not where they are looking. |
-| **A Docker build** | Written, and the image's file set was run here; `docker build` itself was not available in this environment. |

@@ -11,6 +11,7 @@ import { fromB64, isHexId, toB64, toHex } from '../protocol/bytes.ts';
 import { randomBytes, sha256 } from '../protocol/crypto.ts';
 import { loginMessage, userIdOf, verify } from '../protocol/identity.ts';
 import type { PublicUser } from '../protocol/wire.ts';
+import { clock } from './clock.ts';
 import type { Store } from './store.ts';
 
 const CHALLENGE_MS = 60_000;
@@ -71,7 +72,7 @@ export class Auth {
       throw new HttpError(429, 'Too many logins at once. Try again in a minute.');
     }
     const nonce = toB64(randomBytes(32));
-    this.#challenges.set(nonce, Date.now() + CHALLENGE_MS);
+    this.#challenges.set(nonce, clock.now() + CHALLENGE_MS);
     return nonce;
   }
 
@@ -79,7 +80,7 @@ export class Auth {
     const expires = this.#challenges.get(nonce);
     // One use per nonce, whatever the outcome, so a captured signature cannot be replayed.
     this.#challenges.delete(nonce);
-    if (expires === undefined || expires < Date.now()) {
+    if (expires === undefined || expires < clock.now()) {
       throw new HttpError(401, 'The login took too long. Try again.');
     }
     const user = await this.user(userId);
@@ -88,7 +89,7 @@ export class Auth {
     if (!ok) throw new HttpError(401, 'The login could not be verified.');
 
     const token = toB64(randomBytes(32));
-    const until = Date.now() + SESSION_MS;
+    const until = clock.now() + SESSION_MS;
     // Kept hashed, so a memory dump does not hand out live sessions.
     this.#sessions.set(await tokenKey(token), { userId, expires: until });
     return { token, expiresAt: new Date(until).toISOString() };
@@ -99,14 +100,14 @@ export class Auth {
     const token = header?.startsWith('Bearer ') ? header.slice(7) : undefined;
     if (token === undefined) throw new HttpError(401, 'Please log in.');
     const session = this.#sessions.get(await tokenKey(token));
-    if (session === undefined || session.expires < Date.now()) {
+    if (session === undefined || session.expires < clock.now()) {
       throw new HttpError(401, 'Your session has ended. Please log in again.');
     }
     return session.userId;
   }
 
   #sweep(): void {
-    const now = Date.now();
+    const now = clock.now();
     for (const [nonce, expires] of this.#challenges)
       if (expires < now) this.#challenges.delete(nonce);
     for (const [key, s] of this.#sessions) if (s.expires < now) this.#sessions.delete(key);

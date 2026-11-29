@@ -24,6 +24,7 @@ import type { TasksHandle } from './use-tasks.js';
 import { ExtraWorkspaces } from './workspaces/ExtraWorkspaces.js';
 import { type StudioMode, WORKSPACES } from './workspaces/WorkspaceModes.js';
 import './workspaces/workspaces.css';
+import { BarExtras } from './BarExtras.js';
 import { ContactPrompt } from './ContactPrompt.js';
 import { useCollabProject } from './collab/use-collab-project.js';
 import { EdgeGizmo } from './EdgeGizmo.js';
@@ -51,7 +52,6 @@ import { ProjectChrome } from './ProjectChrome.js';
 import { PartsLibrary } from './parts/PartsLibrary.js';
 import { usePartsLibrary } from './parts/use-parts-library.js';
 import { projectFaceEdges, startMove } from './rail-actions.js';
-import { ReportButton } from './report/ReportButton.js';
 import { SceneInspection } from './SceneInspection.js';
 import { SelectionControls } from './SelectionControls.js';
 import { SketchBars } from './SketchBars.js';
@@ -109,7 +109,7 @@ import { Viewport, type ViewportHandle } from './Viewport.js';
 type Vec3 = { x: number; y: number; z: number };
 
 const CATEGORY_IDS: readonly string[] = Object.keys(CATEGORIES);
-const OWN_RIGHT: readonly string[] = [HISTORY, 'wall-thickness', 'exploded'];
+const OWN_RIGHT: readonly string[] = [HISTORY, 'convert', 'wall-thickness', 'exploded'];
 /** Nothing on show; one shared list so the viewport is not told twice. */
 const NO_SHOWN: readonly ShownSketch[] = [];
 
@@ -313,7 +313,7 @@ export function App() {
     sessionRef,
     setView,
     setSelectedRefs,
-    checkContacts: bodies.checkContacts,
+    checkContacts: bodies.checkContactsOf,
     say,
     showPart: (part) => viewportRef.current?.showPartPreview(part, part?.replaces),
     onCreated: setSelectedFeature,
@@ -527,19 +527,19 @@ export function App() {
     onDelete: () => {
       if (bodiesRef.current.deleteSelection(selectedFeature, removeFeature)) deselectAll();
     },
-    onSelectAll: selectAll,
+    onSelectAll: category === 'sketch' ? sketch.selectAll : selectAll,
     onStepHistory: stepHistory,
     onHome: goHomeWhileIdle,
     cancelBuild,
     keymap,
     onCombine: (operation) => bodiesRef.current.addCombine(operation),
     onView: (view) => viewportRef.current?.setView(view, settings.animateCamera),
-    // Over a flat face Space also starts a sketch on it, unless one is open already.
+    // Space also starts a sketch unless one is open: on the face under the pointer, else on the side.
     onSquareView: () =>
       squareView(
         viewportRef.current,
         settings.animateCamera,
-        category === 'sketch' ? undefined : (face) => void mode.sketchOn(face),
+        category === 'sketch' ? undefined : mode.spaceStarts,
       ),
     onZoomFit: () => setFitSignal((n) => n + 1),
     onFilterCycle: () => setFilter((current) => nextFilter(current)),
@@ -669,7 +669,7 @@ export function App() {
       onActivateRight={(id) => (OWN_RIGHT.includes(id) ? activateLeft(id) : quick.activate(id))}
       dropping={project.transfer.dropping}
       onExport={() => setExportOpen((open) => !open)}
-      titleTrailing={<ReportButton handleRef={viewportRef} view={view} workspace={workspace} />}
+      titleTrailing={<BarExtras {...{ view, workspace, depsRef, viewportRef, documentId, dash }} />}
       onHome={goHomeWhileIdle}
       onRename={project.rename}
       overlay={

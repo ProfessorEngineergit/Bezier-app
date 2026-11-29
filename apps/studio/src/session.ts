@@ -307,6 +307,11 @@ export class Session {
     return session;
   }
 
+  /** The kernel the project is built with, for work outside it such as converting a file. */
+  get kernel(): GeometryKernel {
+    return this.#deps.kernel;
+  }
+
   get document(): CadDocument {
     return this.#previewSource ?? this.#document;
   }

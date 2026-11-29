@@ -47,10 +47,11 @@ export function useCollabProject({
   const openRef = useRef(open);
   openRef.current = open;
   const connected = collab.connected || collab.links.length > 0;
+  // A link someone opened works without collaboration switched on: no account, nothing to set.
+  const allowed = collab.config.enabled || collab.links.length > 0;
 
   useEffect(() => {
-    if (sessionId === null || !isSharedId(sessionId) || !collab.config.enabled || !connected)
-      return;
+    if (sessionId === null || !isSharedId(sessionId) || !allowed || !connected) return;
     let live = true;
     let timer = 0;
     let project: LiveProject | null = null;
@@ -141,5 +142,5 @@ export function useCollabProject({
       void project?.stop();
       collabRef.current.setOpenProject(null);
     };
-  }, [sessionId, collab.config.enabled, connected, sessionRef, depsRef]);
+  }, [sessionId, allowed, connected, sessionRef, depsRef]);
 }

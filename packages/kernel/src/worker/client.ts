@@ -429,6 +429,10 @@ export class WorkerKernel implements GeometryKernel {
     return this.#call('importIges', [data], importBudgetMs(data.length));
   }
 
+  importMesh(stl: Uint8Array): Promise<KernelResult<ShapeId>> {
+    return this.#call('importMesh', [stl], importBudgetMs(stl.length));
+  }
+
   importStep(data: string, options?: ImportOptions): Promise<KernelResult<ShapeId>> {
     return this.#call('importStep', [data, options ?? {}], importBudgetMs(data.length));
   }

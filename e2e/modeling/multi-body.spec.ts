@@ -274,7 +274,7 @@ test('a joint turns or slides one part on another, and the bill of materials cou
   await expect(inspector.getByLabel('Distance', { exact: true })).toBeVisible();
 
   // Export: the two identical boxes are one line with a count of two.
-  await page.locator('.titlebar__export').click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: /^Bill of materials/ }).click();
   const csv = readFileSync(await (await download).path(), 'utf8');

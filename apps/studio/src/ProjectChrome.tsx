@@ -8,6 +8,7 @@
 
 import type { Notice } from '@bezier/ui';
 import { useNotificationSource } from '@bezier/ui';
+import { useCollab } from './collab/CollabProvider.js';
 import { ProjectPeople } from './collab/ProjectPeople.js';
 import { ExportMenu } from './ExportMenu.js';
 import type { ExportFormat } from './use-export.js';
@@ -34,6 +35,10 @@ export function ProjectChrome({
   onDismiss,
 }: ProjectChromeProps) {
   useNotificationSource(notices, onDismiss);
+  const collab = useCollab();
+  const shared = collab.openProject;
+  // Someone who may only look, whose link does not allow exports: told so instead of the menu.
+  const exportsAllowed = shared === null || collab.mayExport(shared.vault);
 
   return (
     <>
@@ -41,12 +46,21 @@ export function ProjectChrome({
       {exportOpen && (
         // Anchored to the right edge, under the button that opened it.
         <div className="menu__anchor menu__anchor--right">
-          <ExportMenu
-            hasSketch={hasSketch}
-            onClose={onCloseExport}
-            onPick={onExport}
-            selectedBodies={selectedBodies}
-          />
+          {exportsAllowed ? (
+            <ExportMenu
+              hasSketch={hasSketch}
+              onClose={onCloseExport}
+              onPick={onExport}
+              selectedBodies={selectedBodies}
+            />
+          ) : (
+            <div className="menu export-refused" role="status">
+              <p>Whoever shared this project has not allowed exporting it.</p>
+              <button className="prefs-button" onClick={onCloseExport} type="button">
+                Close
+              </button>
+            </div>
+          )}
         </div>
       )}
     </>

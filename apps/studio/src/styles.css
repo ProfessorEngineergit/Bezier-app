@@ -1317,6 +1317,18 @@ span.sketch-dimension__value {
   background: color-mix(in srgb, var(--fail) 16%, transparent);
   color: var(--fail);
 }
+/* The one action a section is for (Share's Copy link), in the accent like the start page's. */
+.prefs-button.prefs-button--primary {
+  border-color: transparent;
+  background: var(--accent);
+  color: var(--text-on-accent);
+}
+.prefs-button.prefs-button--primary:hover {
+  background: var(--accent-hover);
+}
+.prefs-button.prefs-button--primary:disabled {
+  opacity: 0.5;
+}
 .prefs-confirm {
   display: flex;
   gap: 8px;

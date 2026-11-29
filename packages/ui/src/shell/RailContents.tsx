@@ -14,6 +14,7 @@ import {
   CombineIcon,
   CommandMark,
   ConstructIcon,
+  ConvertIcon,
   DeleteIcon,
   DraftIcon,
   ExitIcon,
@@ -211,6 +212,7 @@ export const MODEL_RIGHT_RAIL: readonly RailGroup[] = [
     id: 'analysis',
     zone: 'bottom',
     items: [
+      { id: 'convert', label: 'Convert files', icon: <ConvertIcon /> },
       { id: 'wall-thickness', label: 'Wall thickness', icon: <WallThicknessIcon /> },
       { id: 'exploded', label: 'Exploded view', icon: <ExplodedIcon /> },
     ],

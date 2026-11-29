@@ -127,7 +127,7 @@ async function addVariable(panel: Locator, name: string, value: string): Promise
 }
 
 async function exportMenu(page: Page): Promise<Locator> {
-  await page.locator('.titlebar__export').click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const menu = page.getByRole('menu');
   await expect(menu).toBeVisible();
   return menu;
@@ -263,7 +263,10 @@ export const FILES: Record<string, State> = {
     await boxAtRest(page);
     const menu = await exportMenu(page);
     const step = menu.getByRole('menuitem', { name: /^STEP/ });
-    return { points: [step], area: [menu, page.locator('.titlebar__export')] };
+    return {
+      points: [step],
+      area: [menu, page.getByRole('button', { name: 'Export', exact: true })],
+    };
   },
 
   'export-selected': async (page) => {
@@ -273,7 +276,10 @@ export const FILES: Record<string, State> = {
     const menu = await exportMenu(page);
     const only = menu.getByText('Only the selected body');
     await expect(only).toBeVisible();
-    return { points: [only], area: [menu, page.locator('.titlebar__export')] };
+    return {
+      points: [only],
+      area: [menu, page.getByRole('button', { name: 'Export', exact: true })],
+    };
   },
 
   'back-to-projects-house': async (page) => {

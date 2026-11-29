@@ -6,7 +6,7 @@ import { addBox, openApp, openItems, selectionCount } from '../app.js';
 import { expect, test } from '../fixtures.js';
 
 async function exportAs(page: Page, label: string): Promise<Buffer> {
-  await page.locator('.titlebar__export').click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const download = page.waitForEvent('download');
   await page.getByRole('menuitem', { name: new RegExp(`^${label}`) }).click();
   const file = await (await download).path();
@@ -38,7 +38,7 @@ test('only the picked body is exported when asked', async ({ page }) => {
   await expect.poll(() => selectionCount(page)).toBe(0);
   const all = await exportAs(page, 'STL');
   await page.locator('.body-row', { hasText: 'Body 2' }).click();
-  await page.locator('.titlebar__export').click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   await expect(page.getByText('Only the selected body')).toBeVisible();
   await page.keyboard.press('Escape');
   const one = await exportAs(page, 'STL');
@@ -48,7 +48,7 @@ test('only the picked body is exported when asked', async ({ page }) => {
 test('the mesh fineness for STL and 3MF shows which is chosen', async ({ page }) => {
   await openApp(page);
   await addBox(page);
-  await page.locator('.titlebar__export').click();
+  await page.getByRole('button', { name: 'Export', exact: true }).click();
   const group = page.getByRole('group', { name: 'Mesh quality for STL and 3MF' });
   await expect(page.locator('.menu__segmentsLabel')).toHaveText('Mesh for STL and 3MF');
   const fine = group.getByRole('button', { name: 'Fine' });

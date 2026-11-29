@@ -2,6 +2,7 @@ import type { StableRef } from '@bezier/core';
 import type { ViewSettings } from '@bezier/ui';
 import { type MutableRefObject, type RefObject, useMemo, useRef } from 'react';
 import { BodyMeasure } from './BodyMeasure.js';
+import { ConvertPanel } from './convert/ConvertPanel.js';
 import { ExplodePanel } from './ExplodePanel.js';
 import { MeasureMode } from './MeasureMode.js';
 import type { MeasurePoint } from './measurements.js';
@@ -14,6 +15,8 @@ import { WallThicknessPanel } from './WallThicknessPanel.js';
 export function SceneInspection({
   settings,
   measuring,
+  converting,
+  onCloseConvert,
   walls,
   onCloseWalls,
   exploded,
@@ -29,6 +32,9 @@ export function SceneInspection({
 }: {
   settings: ViewSettings;
   measuring: boolean;
+  /** The converter is open. */
+  converting: boolean;
+  onCloseConvert: () => void;
   /** Wall thickness is showing. */
   walls: boolean;
   onCloseWalls: () => void;
@@ -60,6 +66,9 @@ export function SceneInspection({
   const centre = (axis = settings.sectionAxis) => handleRef.current?.contentCenter()?.[axis] ?? 0;
   return (
     <>
+      {converting && (
+        <ConvertPanel kernel={() => sessionRef.current?.kernel ?? null} onClose={onCloseConvert} />
+      )}
       {walls && <WallThicknessPanel handleRef={handleRef} onClose={onCloseWalls} view={view} />}
       {exploded && <ExplodePanel handleRef={handleRef} onClose={onCloseExploded} view={view} />}
       {settings.section !== null && !measuring && (

@@ -111,9 +111,16 @@ interface OrbitInternals {
 /**
  * Minimum eye-to-pivot distance, as a share of the model's reach (half its diagonal). Each wheel
  * step covers a share of the distance to the pivot, so without this the eye approaches a surface
- * asymptotically; with it, zoom passes through walls at a steady pace.
+ * asymptotically; with it, zoom passes through walls at a steady pace. Small enough to come up
+ * to millimetre details on a part of a few hundred millimetres before passing through.
  */
-const NEAREST_PIVOT = 0.1;
+const NEAREST_PIVOT = 0.01;
+
+/**
+ * The same floor for zooming out: coarser, so stepping back from a detail takes a few notches,
+ * not dozens (each step out also covers a share of the distance to the pivot).
+ */
+const NEAREST_PIVOT_OUT = 0.1;
 
 /**
  * Where the zoom pivots, given `hit` under the cursor (or null) and the model's `reach` (null:
@@ -129,6 +136,8 @@ export function zoomPivot(
   hit: Vector3 | null,
   reach: number | null,
   out: Vector3,
+  ground = false,
+  outward = false,
 ): boolean {
   out.copy(target).sub(eye);
   const length = out.length();
@@ -143,8 +152,10 @@ export function zoomPivot(
     if (reach === null) return false;
     depth = length;
   }
-  if (reach !== null && reach > 0) depth = Math.max(depth, reach * NEAREST_PIVOT);
-  else if (hit === null) return false;
+  // The grid is a floor: a zoom over it comes up to it and never passes under it.
+  if (reach !== null && reach > 0 && (!ground || outward)) {
+    depth = Math.max(depth, reach * (outward ? NEAREST_PIVOT_OUT : NEAREST_PIVOT));
+  } else if (hit === null) return false;
   out.multiplyScalar(depth).add(eye);
   return true;
 }
@@ -152,7 +163,10 @@ export function zoomPivot(
 /**
  * A world point on the surface under a pixel of the canvas (CSS pixels from its corner), or null.
  */
-export type SurfaceProbe = (x: number, y: number) => { x: number; y: number; z: number } | null;
+export type SurfaceProbe = (
+  x: number,
+  y: number,
+) => { x: number; y: number; z: number; ground?: boolean } | null;
 
 /** Wheel events closer together than this share one probe. */
 const PROBE_GAP_MS = 60;
@@ -263,6 +277,9 @@ export function installNavigation(
       found === null ? null : hit,
       reachOf?.() ?? null,
       slid,
+      found?.ground === true,
+      // Positive deltaY zooms out, unless the user turned the wheel around.
+      event.deltaY > 0 !== controls.zoomSpeed < 0,
     );
     if (moved) controls.target.copy(slid);
   };

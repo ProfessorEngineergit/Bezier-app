@@ -17,6 +17,7 @@ import {
   HemisphereLight,
   Matrix4,
   Plane,
+  Raycaster,
   Scene,
   Sphere,
   Spherical,
@@ -35,6 +36,7 @@ import { FabricWarp } from './fabric.js';
 import { FrameBudget } from './frame-budget.js';
 import { frameBounds, withAir } from './framing.js';
 import { gridReach } from './grid-lod.js';
+import { groundHit } from './ground-probe.js';
 import { createHelpers, type Helpers } from './helpers.js';
 import { InteractionQuality } from './interaction-quality.js';
 import { aimKeyLight } from './key-light.js';
@@ -107,6 +109,11 @@ const scratchSpherical = new Spherical();
 const Z_UP_TO_Y_UP = new Matrix4().makeRotationX(-Math.PI / 2);
 const Y_UP_TO_Z_UP = new Matrix4().makeRotationX(Math.PI / 2);
 
+const groundRay = new Raycaster();
+const scratchNdc = new Vector2();
+const groundOrigin = new Vector3();
+const groundNormal = new Vector3();
+const groundPoint = new Vector3();
 export class ViewportScene {
   readonly scene = new Scene();
   /** Where the model goes; lights and helpers stay outside. `fit()` measures only this group. */
@@ -758,9 +765,43 @@ export class ViewportScene {
     this.#helpers.setHoveredAxis(axis);
   }
 
+  /**
+   * Where the ray through a canvas point (CSS pixels) meets the ground grid's plane, or null. The
+   * zoom pivots there when the model is not under the cursor (`ground-probe.ts`).
+   */
+  groundUnder(x: number, y: number): { x: number; y: number; z: number } | null {
+    const grid = this.#helpers.grid;
+    const canvas = this.#renderer.domElement;
+    const ndcX = (x / Math.max(1, canvas.clientWidth)) * 2 - 1;
+    const ndcY = -(y / Math.max(1, canvas.clientHeight)) * 2 + 1;
+    groundRay.setFromCamera(scratchNdc.set(ndcX, ndcY), this.camera);
+    grid.getWorldPosition(groundOrigin);
+    grid.getWorldDirection(groundNormal);
+    const found = groundHit(
+      groundRay.ray.origin,
+      groundRay.ray.direction,
+      groundOrigin,
+      groundNormal,
+      this.camera.far,
+      groundPoint,
+    );
+    return found ? { x: groundPoint.x, y: groundPoint.y, z: groundPoint.z } : null;
+  }
+
   /** Where the surface is under the cursor: zooming pivots on it (navigation.ts `zoomPivot`). */
   setSurfaceProbe(probe: SurfaceProbe | null): void {
-    this.#navigation.setProbe(probe);
+    // The model under the cursor, or else the grid: a zoom over empty ground goes to that spot and
+    // stops above the grid instead of sliding under it.
+    this.#navigation.setProbe(
+      probe === null
+        ? null
+        : (x, y) => {
+            const surface = probe(x, y);
+            if (surface !== null) return surface;
+            const ground = this.groundUnder(x, y);
+            return ground === null ? null : { ...ground, ground: true };
+          },
+    );
     this.#navigation.setReach(probe === null ? null : () => this.#reach.get());
   }
 

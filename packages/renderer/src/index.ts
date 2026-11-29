@@ -21,6 +21,16 @@ export {
 } from './highlight.js';
 export type { DetailSource } from './lod-body.js';
 export { buildGeometry, type FaceVertices, indexFaceVertices } from './mesh.js';
+export {
+  type FlatMesh,
+  flattenMesh,
+  type MeshInFormat,
+  type MeshOutFormat,
+  type MeshScene,
+  meshScene,
+  readMeshFile,
+  writeMeshFile,
+} from './mesh-files.js';
 export { Outliner } from './outline.js';
 export type { PartMesh } from './part-preview.js';
 export { Picker, type PickFilter, type PickResult } from './picking.js';

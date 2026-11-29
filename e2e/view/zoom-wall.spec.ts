@@ -28,8 +28,8 @@ async function wheel(page: Page, notches: number, delta: number) {
 }
 
 test('zooming at a wall goes through it, and zooming out comes away from it', async ({ page }) => {
-  // One wheel step at a time, 130 in all.
-  test.setTimeout(150_000);
+  // One wheel step at a time, 180 in all.
+  test.setTimeout(240_000);
   await page.addInitScript(() => localStorage.setItem('bezier.e2e', '1'));
   await openApp(page);
   await addBox(page);
@@ -45,8 +45,10 @@ test('zooming at a wall goes through it, and zooming out comes away from it', as
   await page.waitForTimeout(400);
   const rect = await canvasRect(page);
   await page.mouse.move(rect.x + rect.width / 2, rect.y + rect.height / 2);
-  // After ninety steps the eye is through the front face, inside the box or past it.
-  await wheel(page, 90, -100);
+  // The eye comes up to within a hundredth of the part's size of the face, so details a fraction
+  // of a millimetre across can be looked at, and then carries on through: after a hundred and
+  // forty steps it is inside the box or past it.
+  await wheel(page, 140, -100);
   const inside = await eye(page);
   expect(inside.y).toBeGreaterThan(0);
   // Forty steps out take it well clear of the face.

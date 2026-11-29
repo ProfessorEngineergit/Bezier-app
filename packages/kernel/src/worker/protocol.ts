@@ -67,6 +67,7 @@ export type KernelMethod =
   | 'exportStl'
   | 'importStep'
   | 'importIges'
+  | 'importMesh'
   | 'importKept'
   | 'importColours'
   | 'importNames'
