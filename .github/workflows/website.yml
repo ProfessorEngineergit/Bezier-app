@@ -83,14 +83,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v5
-      - uses: pnpm/action-setup@v4
-      - uses: actions/setup-node@v5
-        with:
-          node-version-file: .nvmrc
-          cache: pnpm
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm build
-      - run: cp website/deploy/app.htaccess apps/studio/dist/.htaccess
+      # The full app is not served in the browser: shared links lead to the desktop app until the
+      # viewer (the model and its comments) is out. The page is website/deploy/app-viewer.
       - name: Upload to the web space
         env:
           HOST: ${{ secrets.IONOS_SFTP_HOST }}
@@ -102,5 +96,5 @@ jobs:
           lftp -u "$USER,$PASS" "sftp://$HOST" -e "
             set sftp:auto-confirm yes;
             set net:max-retries 3;
-            mirror --reverse --delete --parallel=4 apps/studio/dist/ $TARGET;
+            mirror --reverse --delete --parallel=4 website/deploy/app-viewer/ $TARGET;
             quit"
