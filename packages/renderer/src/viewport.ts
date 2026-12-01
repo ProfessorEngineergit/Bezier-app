@@ -34,6 +34,7 @@ import { ImportPreview } from './import-preview.js';
 import { LodBody } from './lod-body.js';
 import { buildGeometry, type FaceVertices, indexFaceVertices, linearColours } from './mesh.js';
 import type { NavigationPrefs } from './navigation.js';
+import { nearestSurface, type SurfacePoint } from './nearest-surface.js';
 import { buildOffThread } from './off-thread.js';
 import { Outliner } from './outline.js';
 import { type PartMesh, PartPreview } from './part-preview.js';
@@ -171,7 +172,7 @@ export class ViewportImpl implements Viewport {
 
   #width = 1;
   #height = 1;
-  readonly #cameraPosition = { x: 0, y: 0, z: 0 };
+  readonly #cameraPosition = new Vector3();
   #sketchPlaneForView: ViewPlane | null = null;
   /** The sketches on show, kept for picking their areas, one carried along while it is dragged. */
   readonly #shown = new ShownSketches((items) => this.#scene.setShownSketches(items));
@@ -344,7 +345,6 @@ export class ViewportImpl implements Viewport {
     this.setDisplayMode(this.#mode);
   }
 
-  /** What the pointer is over, shown as an outline. */
   /** Lights the faces a history step made, or none. */
   hoverStep(feature: string | null): void {
     const prefix = feature === null ? null : `F:${feature}:`;
@@ -587,11 +587,7 @@ export class ViewportImpl implements Viewport {
   }
 
   cameraPosition(): Readonly<{ x: number; y: number; z: number }> {
-    const position = this.#scene.camera.position;
-    this.#cameraPosition.x = position.x;
-    this.#cameraPosition.y = position.y;
-    this.#cameraPosition.z = position.z;
-    return this.#cameraPosition;
+    return this.#cameraPosition.copy(this.#scene.camera.position);
   }
 
   worldPerPixelAt(distance: number): number {
@@ -631,6 +627,10 @@ export class ViewportImpl implements Viewport {
     if (ref.kind !== 'face') return null;
     const index = this.#indexByName.get(formatRef(ref));
     return index === undefined ? null : faceNormalByIndex(this.#meshFrames(), index);
+  }
+
+  surfaceNear(x: number, y: number, z: number): SurfacePoint | null {
+    return nearestSurface(this.#mesh, this.#faceRefs, x, y, z);
   }
 
   /** The buffers the measurements in `frames.ts` read. */

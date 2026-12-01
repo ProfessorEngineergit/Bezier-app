@@ -31,6 +31,7 @@ export {
   readMeshFile,
   writeMeshFile,
 } from './mesh-files.js';
+export type { SurfacePoint } from './nearest-surface.js';
 export { Outliner } from './outline.js';
 export type { PartMesh } from './part-preview.js';
 export { Picker, type PickFilter, type PickResult } from './picking.js';

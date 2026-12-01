@@ -5,7 +5,8 @@
 
 import { defineConfig, devices } from '@playwright/test';
 
-const PORT = 5174;
+// E2E_PORT lets a second run (captures, another checkout) use its own server.
+const PORT = Number(process.env.E2E_PORT ?? 5174);
 
 export default defineConfig({
   testDir: './e2e',

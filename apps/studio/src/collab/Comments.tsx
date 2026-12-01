@@ -6,17 +6,35 @@
  */
 
 import { formatRef } from '@bezier/core';
+import type { CameraView } from '@bezier/renderer';
 import type { Comment, CommentAnchor } from '@bezier/sync';
 import { MAX_COMMENT } from '@bezier/sync';
 import { CommentIcon } from '@bezier/ui';
-import { type RefObject, useEffect, useRef, useState } from 'react';
+import { type ReactNode, type RefObject, useEffect, useRef, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { InspectionPanel } from '../InspectionPanel.js';
 import type { ViewportHandle } from '../Viewport.js';
 import { useCollab } from './CollabProvider.js';
+import { type AnchorLookup, faceOf, type Placed, placeAnchor } from './comment-anchor.js';
 import { type Comments as CommentsState, useComments } from './use-comments.js';
 
 const stage = () => document.querySelector<HTMLElement>('.workspace .stage, .stage');
+
+/** The viewport as `placeAnchor` asks it. */
+const lookup = (handle: ViewportHandle): AnchorLookup => ({
+  centroid: (ref) => handle.faceCentroid(ref),
+  normal: (ref) => handle.faceNormal(ref),
+  surfaceNear: (x, y, z) => handle.surfaceNear(x, y, z),
+});
+
+const placed = (comment: Comment, handle: ViewportHandle | null): Placed | null =>
+  handle === null ? null : placeAnchor(comment.anchor, lookup(handle));
+
+/** What the list says when the spot a comment was on is not there any more. */
+const PLACE_NOTE: Readonly<Record<string, string>> = {
+  moved: 'The spot this was on has changed; the pin is on the nearest surface.',
+  gone: 'The spot this was on has been removed.',
+};
 
 /** "3 minutes ago", "yesterday": short enough for a list. */
 function ago(iso: string): string {
@@ -62,14 +80,20 @@ export function CommentsButton({ viewportRef }: { viewportRef: RefObject<Viewpor
   );
 }
 
-function CommentsPanel({
+/**
+ * The threads, the pins and the pick layer. `docked` draws the threads in place of a panel (the
+ * viewer's column), without the note about the link, which that page says in its own way.
+ */
+export function CommentsPanel({
   comments,
   onClose,
   viewportRef,
+  docked = false,
 }: {
   comments: CommentsState;
-  onClose: () => void;
+  onClose?: () => void;
   viewportRef: RefObject<ViewportHandle | null>;
+  docked?: boolean;
 }) {
   const collab = useCollab();
   const [picking, setPicking] = useState(false);
@@ -80,15 +104,28 @@ function CommentsPanel({
 
   const show = (comment: Comment) => {
     setFocused(comment.id);
-    const camera = comment.anchor?.camera;
-    if (camera !== undefined) viewportRef.current?.showCameraView(camera as never, true);
+    const handle = viewportRef.current;
+    const camera = comment.anchor?.camera as CameraView | undefined;
+    if (handle === null || camera === undefined) return;
+    // The view it was written from, moved as far as the spot has moved since.
+    const now = placed(comment, handle);
+    const was = comment.anchor?.point;
+    const by =
+      now !== null && now.state !== 'gone' && was !== undefined
+        ? now.point.map((n, i) => n - (was[i] ?? 0))
+        : [0, 0, 0];
+    const shift = (p: readonly number[]) => p.map((n, i) => n + (by[i] ?? 0)) as never;
+    handle.showCameraView(
+      { ...camera, position: shift(camera.position), target: shift(camera.target) },
+      true,
+    );
   };
 
   return (
     <>
-      <InspectionPanel label="Comments" onClose={onClose} title="Comments">
+      <Docked docked={docked} onClose={onClose}>
         <div className="comments">
-          {viaLink && (
+          {viaLink && !docked && (
             <p className="comments__note">
               {comments.canAdd
                 ? 'You are looking at this project and can comment. To change it, ask for an invite to edit.'
@@ -149,6 +186,7 @@ function CommentsPanel({
                     <small>{ago(root.at)}</small>
                   </span>
                   <span className="comment__text">{root.text}</span>
+                  <PlaceNote comment={root} viewportRef={viewportRef} />
                 </button>
                 {replies.map((reply) => (
                   <div className="comment comment--reply" key={reply.id}>
@@ -170,7 +208,7 @@ function CommentsPanel({
             ))}
           </ol>
         </div>
-      </InspectionPanel>
+      </Docked>
       <Pins comments={comments} focused={focused} onPick={show} viewportRef={viewportRef} />
       {picking && (
         <PickLayer
@@ -336,10 +374,16 @@ function PickLayer({
         const box = canvas.getBoundingClientRect();
         const hit = handle.pick(event.clientX - box.left, event.clientY - box.top);
         if (hit === null) return setMissed(true);
+        // The face's middle and normal now, so the pin can go with the face later.
+        const face = faceOf(formatRef(hit.ref));
+        const middle = face === null ? null : handle.faceCentroid(face);
+        const normal = face === null ? null : handle.faceNormal(face);
         onPick({
           ref: formatRef(hit.ref),
           point: [hit.point.x, hit.point.y, hit.point.z],
           camera: handle.cameraView(),
+          ...(middle === null ? {} : { origin: [middle.x, middle.y, middle.z] }),
+          ...(normal === null ? {} : { normal: [normal.x, normal.y, normal.z] }),
         });
       }}
     >
@@ -387,13 +431,15 @@ function Pins({
   return createPortal(
     <div className="comment-pins" aria-hidden="true">
       {comments.threads.map(({ root }, index) => {
-        const point = root.anchor?.point;
-        if (point === undefined || root.resolved === true) return null;
-        const at = handle.project(point[0], point[1], point[2]);
+        const where = root.resolved === true ? null : placed(root, handle);
+        if (where === null || where.state === 'gone') return null;
+        const [x, y, z] = where.point;
+        const at = handle.project(x, y, z);
         if (at === null) return null;
         return (
           <button
             className="comment-pin"
+            data-moved={where.state === 'moved' ? '' : undefined}
             data-focused={focused === root.id ? '' : undefined}
             key={root.id}
             onClick={() => onPick(root)}
@@ -407,5 +453,46 @@ function Pins({
       })}
     </div>,
     host,
+  );
+}
+
+/** A line under a comment whose spot changed or went, checked as the model changes. */
+function PlaceNote({
+  comment,
+  viewportRef,
+}: {
+  comment: Comment;
+  viewportRef: RefObject<ViewportHandle | null>;
+}) {
+  const [state, setState] = useState<string | null>(null);
+  useEffect(() => {
+    const check = () => setState(placed(comment, viewportRef.current)?.state ?? null);
+    check();
+    const id = window.setInterval(check, 1000);
+    return () => window.clearInterval(id);
+  }, [comment, viewportRef]);
+  const note = state === null ? undefined : PLACE_NOTE[state];
+  return note === undefined ? null : (
+    <small className="comment__place" data-place={state}>
+      {note}
+    </small>
+  );
+}
+
+/** A panel of its own, or, docked, just what is in it. */
+function Docked({
+  docked,
+  onClose,
+  children,
+}: {
+  docked: boolean;
+  onClose: (() => void) | undefined;
+  children: ReactNode;
+}) {
+  if (docked) return <>{children}</>;
+  return (
+    <InspectionPanel label="Comments" onClose={onClose ?? (() => {})} title="Comments">
+      {children}
+    </InspectionPanel>
   );
 }

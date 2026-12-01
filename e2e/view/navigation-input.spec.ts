@@ -120,7 +120,8 @@ test('a corner of the cube looks from between three sides', async ({ page }) => 
   await expect.poll(() => headOn(page)).toBe(first.replace(/^./, (c) => c.toUpperCase()));
 });
 
-test('Shift-drag around the part selects its faces, like a desktop', async ({ page }) => {
+// Around the whole part, a drag takes the part: the body is picked and Move opens on it.
+test('Shift-drag around the part takes it whole, like a desktop', async ({ page }) => {
   await openApp(page);
   await addBox(page);
   const rect = await canvasRect(page);
@@ -143,9 +144,58 @@ test('Shift-drag around the part selects its faces, like a desktop', async ({ pa
   await page.mouse.move(right, bottom, { steps: 5 });
   await page.mouse.up();
   await page.keyboard.up('Shift');
-  await page.waitForTimeout(200);
-  expect(await selectionCount(page)).toBeGreaterThanOrEqual(3);
+  await expect(page.locator('.move-gizmo')).toHaveCount(1);
   await expect(page.locator('.viewport-marquee')).toBeHidden();
+});
+
+test('a drag over the whole part opens Move on it, and an empty drag closes it', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addBox(page);
+  const rect = await canvasRect(page);
+  await page.mouse.move(rect.x + rect.width * 0.16, rect.y + rect.height * 0.12);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + rect.width * 0.84, rect.y + rect.height * 0.83, { steps: 12 });
+  await page.mouse.up();
+  await expect(page.locator('.move-gizmo')).toHaveCount(1);
+  await page.mouse.move(rect.x + 15, rect.y + rect.height - 100);
+  await page.mouse.down();
+  await page.mouse.move(rect.x + 60, rect.y + rect.height - 40, { steps: 5 });
+  await page.mouse.up();
+  expect(await selectionCount(page)).toBe(0);
+  await expect(page.locator('.move-gizmo')).toHaveCount(0);
+});
+
+test('a drag over everything opens Move on a rounded part too, either way round', async ({
+  page,
+}) => {
+  await openApp(page);
+  await addBox(page);
+  // A round edge adds faces, one of them thin.
+  const edge = screenPointOf(await canvasRect(page), { x: 40, y: 10, z: 15 });
+  await page.mouse.click(edge.x, edge.y);
+  await page.locator('.edge-gizmo__value').click();
+  await page.locator('.edge-gizmo__value--input').fill('2');
+  await page.locator('.edge-gizmo__value--input').press('Enter');
+  await expect(page.locator('html[data-busy]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.keyboard.press('Escape');
+  const rect = await canvasRect(page);
+  const corners = [
+    [0.05, 0.08, 0.95, 0.9],
+    [0.95, 0.9, 0.05, 0.08],
+  ] as const;
+  for (const [x0, y0, x1, y1] of corners) {
+    await page.mouse.move(rect.x + rect.width * x0, rect.y + rect.height * y0);
+    await page.mouse.down();
+    await page.mouse.move(rect.x + rect.width * x1, rect.y + rect.height * y1, { steps: 12 });
+    await page.mouse.up();
+    await expect(page.locator('.move-gizmo')).toHaveCount(1);
+    await page.keyboard.press('Escape');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.move-gizmo')).toHaveCount(0);
+  }
 });
 
 test('a Shift-drag that misses everything selects nothing', async ({ page }) => {
@@ -166,15 +216,16 @@ test('dragging an empty area selects without Shift, replaces, and Shift adds', a
   await openApp(page);
   await addBox(page);
   const rect = await canvasRect(page);
-  const start = { x: rect.x + rect.width * 0.16, y: rect.y + rect.height * 0.12 };
-  const end = { x: rect.x + rect.width * 0.84, y: rect.y + rect.height * 0.83 };
-  await page.mouse.move(start.x, start.y);
+  // Right to left over the left half of the part: faces, not the whole part (that would open Move).
+  const middle = screenPointOf(rect, { x: 20, y: 10, z: 10 });
+  await page.mouse.move(middle.x, rect.y + rect.height * 0.12);
   await page.mouse.down();
-  await page.mouse.move(end.x, end.y, { steps: 12 });
-  await expect(page.locator('.viewport-marquee')).toHaveAttribute('data-mode', 'window');
+  await page.mouse.move(rect.x + rect.width * 0.1, rect.y + rect.height * 0.9, { steps: 12 });
+  await expect(page.locator('.viewport-marquee')).toHaveAttribute('data-mode', 'crossing');
   await page.mouse.up();
+  await expect(page.locator('.move-gizmo')).toHaveCount(0);
   const count = await selectionCount(page);
-  expect(count).toBeGreaterThanOrEqual(3);
+  expect(count).toBeGreaterThanOrEqual(2);
   const emptyDrag = async () => {
     await page.mouse.move(rect.x + 15, rect.y + rect.height - 100);
     await page.mouse.down();

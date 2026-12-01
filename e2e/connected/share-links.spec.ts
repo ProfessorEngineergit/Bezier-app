@@ -12,7 +12,7 @@ import { mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import type { Browser, Page } from '@playwright/test';
-import { addBox, expectSaid, onBeta, openApp } from '../app.js';
+import { addBox, doubleClickAt, expectSaid, onBeta, openApp } from '../app.js';
 import { expect, test } from '../fixtures.js';
 
 /** One server per running worker: Chromium and WebKit run at once and must not share one. */
@@ -154,16 +154,14 @@ test('a link to look opens without an account, changes nothing, and ends when st
   await expect(shared).toContainText('look at it and comment');
   await shared.getByTestId('open-shared-link').click();
   await expect(carol.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
-  await expectSaid(carol, 'View only');
-  // In the browser it is the viewer: the model, and nothing to build with.
+  // In the browser it is the viewer, a page of its own: the model, who shared it, the comments
+  // beside it, and none of the editor.
   await expect(carol.locator('html')).toHaveAttribute('data-viewer', '');
-  // Only what looks at the model: section and measure, no tools to build with.
-  await expect(carol.getByRole('button', { name: 'Section View' })).toBeVisible();
-  await expect(carol.getByRole('button', { name: 'Measure' })).toBeVisible();
-  await expect(carol.getByRole('button', { name: 'Tools' })).toBeHidden();
-  await expect(carol.getByRole('button', { name: 'Items' })).toBeHidden();
-  await expect(carol.getByTestId('share-button')).toBeHidden();
-  await expect(carol.getByRole('link', { name: 'Get Bezier' })).toBeVisible();
+  await expect(carol.locator('.viewer-title__from')).toContainText('Johann');
+  await expect(carol.getByRole('complementary', { name: 'Comments' })).toBeVisible();
+  await expect(carol.locator('.rail, .titlebar, .items-panel')).toHaveCount(0);
+  await expect(carol.getByTestId('share-button')).toHaveCount(0);
+  await expect(carol.getByTestId('get-bezier')).toBeVisible();
   // Johann did not allow exports: the menu says so instead.
   await carol.getByRole('button', { name: 'Export' }).click();
   await expect(carol.getByText('has not allowed exporting it')).toBeVisible();
@@ -186,6 +184,8 @@ test('a comment on the model reaches the owner, who answers and resolves it', as
   page,
   browser,
 }) => {
+  // Two browsers, a move and live sync in both: past the default minute when WebKit runs beside.
+  test.setTimeout(120_000);
   await openApp(page);
   await addBox(page);
   await shareFirstTime(page);
@@ -199,7 +199,6 @@ test('a comment on the model reaches the owner, who answers and resolves it', as
     .getByTestId('open-shared-link')
     .click();
   await expect(carol.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
-  await carol.getByTestId('comments-button').click();
   // Carol has no account: her name, once, for her comments.
   await carol.getByLabel('Your name, shown with your comments').fill('Carol');
   await carol.getByRole('button', { name: 'Go on' }).click();
@@ -219,6 +218,30 @@ test('a comment on the model reaches the owner, who answers and resolves it', as
   const thread = page.locator('.comment-thread').first();
   await expect(thread).toContainText('Carol');
   await expect(thread).toContainText('Could this wall be 1 mm thicker?');
+  // The pin goes with the body when Johann moves it, here and on Carol's screen.
+  const pin = page.locator('.comment-pin').first();
+  await expect(pin).toBeVisible();
+  const before = await pin.boundingBox();
+  const hersBefore = await carol.locator('.comment-pin').first().boundingBox();
+  await doubleClickAt(page, { x: 20, y: 10, z: 12 });
+  await page.getByRole('button', { name: 'Move X', exact: true }).click();
+  const distance = page.getByRole('spinbutton', { name: 'Move distance' });
+  await distance.fill('30');
+  await distance.press('Enter');
+  await expect(page.locator('html[data-busy]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect
+    .poll(async () => ((await pin.boundingBox())?.x ?? 0) - (before?.x ?? 0))
+    .toBeGreaterThan(40);
+  await expect
+    .poll(
+      async () =>
+        ((await carol.locator('.comment-pin').first().boundingBox())?.x ?? 0) -
+        (hersBefore?.x ?? 0),
+      { timeout: 30_000 },
+    )
+    .toBeGreaterThan(40);
+  await expect(thread.locator('.comment__place')).toHaveCount(0);
   await thread.getByRole('button', { name: 'Answer' }).click();
   await thread.getByLabel('Answer').fill('Done, it is 3 mm now.');
   await thread.getByTestId('send-comment').click();
@@ -284,6 +307,33 @@ test('in the browser, a link to work on a project leads to the app', async ({ pa
     /^bezier:\/\/open#join=/,
   );
   await expect(invite.getByRole('link', { name: 'Get Bezier' })).toBeVisible();
-  await expect(invite.getByTestId('open-shared-link')).toHaveCount(0);
+  // It can still be looked at and commented on here, read-only.
+  await invite.getByLabel('Your name').fill('Someone');
+  await invite.getByRole('button', { name: 'Look at it here' }).click();
+  await expect(someone.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
+  await expect(someone.locator('html')).toHaveAttribute('data-viewer', '');
+  await expect(someone.locator('.move-gizmo, .rail')).toHaveCount(0);
   await someone.context().close();
+});
+
+test('in the browser, an invite to look by name opens in the viewer', async ({ page, browser }) => {
+  await openApp(page);
+  await addBox(page);
+  await shareFirstTime(page);
+  // What the Share dialog makes when nothing is changed: to look and comment, people let in.
+  const link = await makeLink(page, 'Can view and comment', 'Only people I let in');
+  expect(link).toMatch(/#join=/);
+
+  const erin = await device(browser);
+  await erin.goto(handOver(link));
+  const invite = erin.getByRole('dialog', { name: 'A shared project' });
+  await expect(invite).toContainText('look at it and comment, with your name');
+  await expect(invite).not.toContainText('happens in the Bezier app');
+  await expect(invite.getByTestId('open-shared-link')).toBeDisabled();
+  await invite.getByLabel('Your name').fill('Erin');
+  await invite.getByTestId('open-shared-link').click();
+  await expect(erin.locator('canvas.viewport')).toBeVisible({ timeout: 60_000 });
+  await expect(erin.locator('html')).toHaveAttribute('data-viewer', '');
+  await expect(erin.getByRole('complementary', { name: 'Comments' })).toBeVisible();
+  await erin.context().close();
 });

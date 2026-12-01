@@ -12,14 +12,13 @@ import { installActivityLog } from './report/activity-log.js';
 import { installLogBuffer } from './report/log-buffer.js';
 import { ReportHost } from './report/ReportHost.js';
 import { StudioWiki } from './StudioWiki.js';
-import { ViewerHome } from './ViewerHome.js';
+import { ViewerApp } from './viewer/ViewerApp.js';
 import { isViewer, markViewer } from './viewer.js';
 import { WhatsNew } from './whats-new/WhatsNew.js';
 import './styles.css';
 import './dialogs.css';
 import './menu.css';
 import './library.css';
-import './viewer.css';
 
 const root = document.getElementById('root');
 if (!root) {
@@ -49,21 +48,32 @@ if ('__TAURI_INTERNALS__' in window) {
 markViewer();
 takeLinkFromAddress();
 
-// Nib in the title bar, mounted first in his own root, so he can report when the app's root
-// crashes (island/IslandHost.tsx).
-mountIsland();
+// The viewer is its own page: a shared model and its comments, none of the editor.
+if (isViewer()) {
+  createRoot(root).render(
+    <StrictMode>
+      <CollabProvider>
+        <ViewerApp />
+      </CollabProvider>
+    </StrictMode>,
+  );
+} else {
+  // Nib in the title bar, mounted first in his own root, so he can report when the app's root
+  // crashes (island/IslandHost.tsx).
+  mountIsland();
 
-createRoot(root).render(
-  <StrictMode>
-    <CollabProvider>
-      <StudioWiki>
-        <NibHost>
-          <App />
-          {isViewer() ? <ViewerHome /> : <FirstRunFilm />}
-          {!isViewer() && <WhatsNew />}
-          <ReportHost />
-        </NibHost>
-      </StudioWiki>
-    </CollabProvider>
-  </StrictMode>,
-);
+  createRoot(root).render(
+    <StrictMode>
+      <CollabProvider>
+        <StudioWiki>
+          <NibHost>
+            <App />
+            <FirstRunFilm />
+            <WhatsNew />
+            <ReportHost />
+          </NibHost>
+        </StudioWiki>
+      </CollabProvider>
+    </StrictMode>,
+  );
+}

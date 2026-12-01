@@ -624,6 +624,10 @@
   overflow-wrap: anywhere;
 }
 
+.comment__place {
+  color: var(--text-faint);
+}
+
 .comment-pins {
   position: absolute;
   inset: 0;
@@ -649,6 +653,14 @@
 
 .comment-pin[data-focused] {
   transform: scale(1.2);
+}
+
+/* Its face is gone: on the nearest surface instead, drawn hollow so it reads as not exact. */
+.comment-pin[data-moved] {
+  background: var(--surface-control);
+  color: var(--accent);
+  border-color: var(--accent);
+  border-style: dashed;
 }
 
 .comment-pin--inline {

@@ -18,6 +18,12 @@ export interface CommentAnchor {
   readonly point?: readonly [number, number, number];
   /** The view it was written from, to go back to (the renderer's `CameraView`). */
   readonly camera?: unknown;
+  /**
+   * The middle and the normal of `ref`'s face when the comment was written, so the comment can go
+   * with the face when the model moves (`apps/studio/src/collab/comment-anchor.ts`).
+   */
+  readonly origin?: readonly [number, number, number];
+  readonly normal?: readonly [number, number, number];
 }
 
 export interface Comment {
@@ -75,19 +81,26 @@ function readAnchor(value: unknown): CommentAnchor | null {
   if (typeof value !== 'object' || value === null) return null;
   const a = value as Record<string, unknown>;
   const ref = typeof a.ref === 'string' && a.ref.length <= 400 ? a.ref : undefined;
-  const point =
-    Array.isArray(a.point) &&
-    a.point.length === 3 &&
-    a.point.every((n) => typeof n === 'number' && Number.isFinite(n))
-      ? (a.point as [number, number, number])
-      : undefined;
+  const point = readVector(a.point);
   const camera = typeof a.camera === 'object' && a.camera !== null ? a.camera : undefined;
+  const origin = readVector(a.origin);
+  const normal = readVector(a.normal);
   if (ref === undefined && point === undefined) return null;
   return {
     ...(ref === undefined ? {} : { ref }),
     ...(point === undefined ? {} : { point }),
     ...(camera === undefined ? {} : { camera }),
+    ...(origin === undefined ? {} : { origin }),
+    ...(normal === undefined ? {} : { normal }),
   };
+}
+
+function readVector(value: unknown): [number, number, number] | undefined {
+  return Array.isArray(value) &&
+    value.length === 3 &&
+    value.every((n) => typeof n === 'number' && Number.isFinite(n))
+    ? (value as [number, number, number])
+    : undefined;
 }
 
 /** How comments change. Never throws; an op that does not fit is left out. */

@@ -15,8 +15,8 @@ import type { SessionDeps } from './session.js';
 
 let booting: Promise<Booted> | null = null;
 
-/** Boots once, however many times the effect runs. */
-function bootOnce(): Promise<Booted> {
+/** Boots once, however many times the effect runs; the viewer boots the same way. */
+export function bootOnce(): Promise<Booted> {
   booting ??= boot();
   return booting;
 }

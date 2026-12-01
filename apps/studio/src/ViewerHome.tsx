@@ -10,11 +10,10 @@ export function ViewerHome() {
         A link to a Bezier project opens here, to look at it and comment. To draw your own and work
         on projects together, get Bezier: it is free.
       </p>
-      <div className="viewer-home__actions">
-        <a className="library__action library__action--primary" href={GET_BEZIER}>
-          Get Bezier
-        </a>
-      </div>
+      <a className="viewer-pill viewer-get" href={GET_BEZIER}>
+        Get Bezier
+        <small>Free and OSS</small>
+      </a>
     </section>
   );
 }

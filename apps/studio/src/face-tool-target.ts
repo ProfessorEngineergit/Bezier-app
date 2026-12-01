@@ -24,3 +24,12 @@ export function faceToolTarget(
         );
   return { extrudeRef, edgeTreatment };
 }
+
+/** Whether the project is only looked at (a link to look), and so whether Move may be open. */
+export function lookAndMove(
+  session: { readOnly: string | null } | null,
+  moveWanted: boolean,
+): readonly [looking: boolean, moveMode: boolean] {
+  const looking = session?.readOnly != null;
+  return [looking, moveWanted && !looking];
+}

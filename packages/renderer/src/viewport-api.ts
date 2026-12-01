@@ -8,6 +8,7 @@ import type { Sketch, SketchId } from '@bezier/solver';
 import type { EdgeFrame } from './frames.js';
 import type { GridPlane } from './helpers.js';
 import type { DetailSource } from './lod-body.js';
+import type { SurfacePoint } from './nearest-surface.js';
 import type { PartMesh } from './part-preview.js';
 import type { PickFilter, PickResult } from './picking.js';
 import type { ImageLayer } from './reference-images.js';
@@ -247,6 +248,8 @@ export interface Viewport {
   faceCentroid(ref: StableRef): { x: number; y: number; z: number } | null;
   /** Outward normal of the selected planar face, in world coordinates. */
   faceNormal(ref: StableRef): { x: number; y: number; z: number } | null;
+  /** The nearest point on the model and the face it lies on, or null when there is no model. */
+  surfaceNear(x: number, y: number, z: number): SurfacePoint | null;
   /**
    * Draws simulation results over the part (sampled at the display vertices), or null to remove
    * them. Picking still uses the model. New geometry drops the results.

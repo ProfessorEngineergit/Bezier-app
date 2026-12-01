@@ -9,11 +9,10 @@ import { type LinkPreview, parseShareLink, previewLink, type ShareLink } from '@
 import { useEffect, useState } from 'react';
 import { LibraryDialog } from '../LibraryDialogs.js';
 import { Group, Row } from '../PrefsControls.js';
-import { appLink, GET_BEZIER, isViewer } from '../viewer.js';
 import { useCollab } from './CollabProvider.js';
 import { links } from './collab-store.js';
 import type { SharedLibrary } from './SharedVault.js';
-import { download } from './shared-projects.js';
+import { download, type LocalProjects } from './shared-projects.js';
 
 /** Links waiting to be opened; the desktop app's deep link handler adds to it too. */
 const waiting: string[] = [];
@@ -44,6 +43,56 @@ export function takeLinkFromAddress(): void {
   receiveLink(href);
 }
 
+/**
+ * Calls `listener` with each link as it arrives (and with any already waiting); returns the
+ * unsubscribe. The start page's dialog and the viewer both take links this way.
+ */
+export function onLink(listener: (text: string, link: ShareLink) => void): () => void {
+  const next = () => {
+    const text = waiting.shift();
+    const link = text === undefined ? null : parseShareLink(text);
+    if (text !== undefined && link !== null) listener(text, link);
+  };
+  listeners.add(next);
+  next();
+  return () => {
+    listeners.delete(next);
+  };
+}
+
+/**
+ * Opens what a link points at into the local projects: joins or opens the vault, keeps what the
+ * link allows, and copies its project in. Returns the local id, or null for a link to a whole vault.
+ */
+export async function takeShared(
+  collab: ReturnType<typeof useCollab>,
+  text: string,
+  link: ShareLink,
+  preview: LinkPreview,
+  store: () => LocalProjects | null,
+  name: string,
+  readOnly = link.kind === 'view',
+): Promise<{ localId: string; added: boolean } | null> {
+  // A link opened as the app starts can come before the projects are read; wait for them.
+  let local = store();
+  for (let tries = 0; local === null && tries < 100; tries++) {
+    await new Promise((resolve) => setTimeout(resolve, 100));
+    local = store();
+  }
+  if (local === null) throw new Error('Projects are not available yet.');
+  const vault =
+    link.kind === 'view' ? await collab.openLink(text) : await collab.joinWithInvite(text, name);
+  await collab.keepRights(vault.id, { export: preview.export });
+  if (link.project === null) return null;
+  return download(
+    await collab.liveChannel(vault, link.project),
+    await collab.workspace(vault),
+    local,
+    links,
+    { vault: vault.id, project: link.project, readOnly },
+  );
+}
+
 type State =
   | { step: 'checking'; link: ShareLink; text: string }
   | { step: 'ended'; link: ShareLink }
@@ -56,27 +105,21 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
   const [name, setName] = useState('');
   const [problem, setProblem] = useState<string | null>(null);
 
-  useEffect(() => {
-    const next = () => {
-      const text = waiting.shift();
-      const link = text === undefined ? null : parseShareLink(text);
-      if (text === undefined || link === null) return;
-      setProblem(null);
-      setState({ step: 'checking', link, text });
-      previewLink(link)
-        .then((preview) =>
-          setState(
-            preview === null ? { step: 'ended', link } : { step: 'ready', link, text, preview },
-          ),
-        )
-        .catch(() => setState({ step: 'ended', link }));
-    };
-    listeners.add(next);
-    next();
-    return () => {
-      listeners.delete(next);
-    };
-  }, []);
+  useEffect(
+    () =>
+      onLink((text, link) => {
+        setProblem(null);
+        setState({ step: 'checking', link, text });
+        previewLink(link)
+          .then((preview) =>
+            setState(
+              preview === null ? { step: 'ended', link } : { step: 'ready', link, text, preview },
+            ),
+          )
+          .catch(() => setState({ step: 'ended', link }));
+      }),
+    [],
+  );
 
   useEffect(() => {
     if (name === '' && collab.config.name !== '') setName(collab.config.name);
@@ -99,30 +142,18 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
     setState({ ...state, step: 'opening' });
     setProblem(null);
     try {
-      // A link opened as the app starts can come before the projects are read; wait for them.
-      let store = library.store();
-      for (let tries = 0; store === null && tries < 100; tries++) {
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        store = library.store();
-      }
-      if (store === null) throw new Error('Projects are not available yet.');
-      const vault =
-        state.link.kind === 'view'
-          ? await collab.openLink(state.text)
-          : await collab.joinWithInvite(state.text, name);
-      await collab.keepRights(vault.id, { export: state.preview.export });
-      if (state.link.project !== null) {
-        const { localId, added } = await download(
-          await collab.liveChannel(vault, state.link.project),
-          await collab.workspace(vault),
-          store,
-          links,
-          { vault: vault.id, project: state.link.project, readOnly: state.link.kind === 'view' },
-        );
-        if (added) library.refresh();
-        library.open(localId);
-      } else {
-        library.refresh();
+      const taken = await takeShared(
+        collab,
+        state.text,
+        state.link,
+        state.preview,
+        library.store,
+        name,
+      );
+      if (taken === null) library.refresh();
+      else {
+        if (taken.added) library.refresh();
+        library.open(taken.localId);
       }
       close();
     } catch (error) {
@@ -133,8 +164,6 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
 
   const server = state.link.server.replace(/^https:\/\//, '');
   const shared = server === 'sync.bezier-cad.xyz';
-  // In the browser a link to work on a project leads to the app; the viewer only looks.
-  const toApp = isViewer() && state.link.kind === 'join';
   return (
     <LibraryDialog label="A shared project" onClose={close} restoreFocusTo={null} title={title}>
       <div className="collab-share">
@@ -159,13 +188,7 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
                 ? 'It is encrypted on the devices; the server cannot read it.'
                 : `It is on a server someone runs themselves, ${server}.`}
             </p>
-            {toApp && (
-              <p className="library-dialog__note">
-                Working on a project together happens in the Bezier app. Open the link there, or get
-                Bezier first: it is free.
-              </p>
-            )}
-            {state.link.kind === 'join' && !toApp && (
+            {state.link.kind === 'join' && (
               <Group label="You">
                 <Row label="Your name" note="How the others see you.">
                   <input
@@ -189,17 +212,7 @@ export function IncomingLink({ library }: { library: Omit<SharedLibrary, 'docume
           <button onClick={close} type="button">
             {state.step === 'ended' ? 'Close' : 'Not now'}
           </button>
-          {toApp && state.step === 'ready' && (
-            <>
-              <a className="library__action" href={GET_BEZIER} rel="noreferrer" target="_blank">
-                Get Bezier
-              </a>
-              <a className="library__action library__action--primary" href={appLink(state.text)}>
-                Open in Bezier
-              </a>
-            </>
-          )}
-          {(state.step === 'ready' || state.step === 'opening') && !toApp && (
+          {(state.step === 'ready' || state.step === 'opening') && (
             <button
               data-testid="open-shared-link"
               disabled={

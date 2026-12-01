@@ -1,0 +1,622 @@
+/* The viewer (`ViewerApp.tsx`): the model fills the window, and everything else floats over it in
+   the app's own blurred glass, the way the rails float over its canvas. Round pills like the
+   website's buttons; one bright thing on the page, Get Bezier. */
+
+.viewer {
+  /* A plain outline, like the website's Download button. */
+  --outline: 1px solid var(--line-strong);
+  --silver: linear-gradient(180deg, #ffffff 0%, #dcdce1 100%);
+  --on-silver: #111113;
+  --lifted: cubic-bezier(0.2, 0.8, 0.2, 1);
+  --panel: 360px;
+  --gap: 16px;
+  --top: 72px;
+
+  position: fixed;
+  inset: 0;
+  overflow: hidden;
+  background: var(--canvas-bottom);
+  color: var(--text);
+  font: 14px / 1.45 var(--font);
+}
+
+/* The app's glass (shell.css): its blur, its fill and its hairline. */
+.viewer-glass {
+  border: 1px solid var(--glass-border);
+  background: var(--glass-bg);
+  box-shadow: var(--shadow-popover);
+  -webkit-backdrop-filter: var(--glass-blur);
+  backdrop-filter: var(--glass-blur);
+}
+
+/* The model: the floor runs under everything, the comments too. The canvas reaches as far past
+   the left edge as the comments cover on the right, so a framed model sits in the middle of what
+   can be seen. Two classes, because the shell's `.stage` loads after this sheet. */
+.viewer .viewer-stage {
+  --bar-height: 0px;
+  position: absolute;
+  inset: 0 0 0 calc(-1 * (var(--panel) + var(--gap)));
+  overflow: hidden;
+  background: linear-gradient(to bottom, var(--canvas-top), var(--canvas-bottom));
+}
+
+/* The cube with its axis arms clear of every edge and button. */
+.viewer > .viewcube {
+  top: calc(var(--top) + 34px);
+  right: calc(var(--panel) + var(--gap) + 64px);
+}
+
+/* The top: the project on the left, Export and Get Bezier on the right. */
+.viewer-top {
+  position: absolute;
+  top: var(--gap);
+  right: var(--gap);
+  left: var(--gap);
+  z-index: 5;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  pointer-events: none;
+}
+
+.viewer-top > * {
+  pointer-events: auto;
+}
+
+.viewer-title {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  height: 42px;
+  padding: 0 16px 0 11px;
+  border-radius: 999px;
+}
+
+.viewer-title__brand {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+  color: var(--text);
+  font:
+    700 16px / 1 "Archivo Brand",
+    var(--font);
+  font-stretch: 112%;
+  text-decoration: none;
+}
+
+.viewer-title__name {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  min-width: 0;
+  margin: 0;
+  padding-left: 12px;
+  border-left: 1px solid var(--glass-border);
+  white-space: nowrap;
+}
+
+.viewer-title__name b {
+  overflow: hidden;
+  font-weight: 600;
+  text-overflow: ellipsis;
+}
+
+.viewer-title__from {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  color: var(--text-dim);
+}
+
+.viewer-title__from i {
+  display: grid;
+  place-items: center;
+  width: 20px;
+  height: 20px;
+  border-radius: 50%;
+  background: var(--silver);
+  color: var(--on-silver);
+  font: 700 11px / 1 var(--font);
+  font-style: normal;
+}
+
+.viewer-top__end {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: 8px;
+}
+
+.viewer-anchor {
+  position: relative;
+}
+
+.viewer-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  height: 42px;
+  padding: 0 18px;
+  border-radius: 999px;
+  color: var(--text);
+  font: 600 14px / 1 var(--font);
+  text-decoration: none;
+  white-space: nowrap;
+  cursor: pointer;
+  transition:
+    background 0.2s,
+    box-shadow 0.25s var(--lifted),
+    transform 0.2s var(--lifted);
+}
+
+.viewer-pill svg {
+  width: 16px;
+  height: 16px;
+}
+
+/* A pill that is not Get Bezier: the outline of the website's Download button. */
+.viewer-pill:not(.viewer-get) {
+  border: var(--outline);
+}
+
+button.viewer-pill:not(.viewer-get):hover {
+  background: var(--control-hover);
+}
+
+.viewer-pill:active {
+  transform: scale(0.97);
+}
+
+.viewer-pill:focus-visible {
+  outline: 2px solid var(--focus-ring);
+  outline-offset: 3px;
+}
+
+/* Get Bezier: silver, like the brand's lettering, with a soft halo when the pointer is on it. */
+.viewer-get {
+  border: 0;
+  background: var(--silver);
+  box-shadow: 0 10px 30px rgb(0 0 0 / 35%);
+  color: var(--on-silver);
+}
+
+.viewer-get:hover {
+  box-shadow:
+    0 0 0 5px rgb(255 255 255 / 12%),
+    0 10px 34px rgb(0 0 0 / 40%);
+}
+
+.viewer-get small {
+  padding: 3px 8px;
+  border-radius: 999px;
+  background: rgb(0 0 0 / 8%);
+  font: 600 11px / 1 var(--font);
+}
+
+.viewer-hint,
+.viewer-status {
+  position: absolute;
+  bottom: 22px;
+  left: calc((100% - var(--panel) - var(--gap)) / 2);
+  z-index: 4;
+  display: flex;
+  gap: 18px;
+  margin: 0;
+  padding: 9px 18px;
+  border-radius: 999px;
+  color: var(--text-dim);
+  font-size: 12.5px;
+  white-space: nowrap;
+  transform: translateX(-50%);
+  pointer-events: none;
+}
+
+.viewer-hint span + span::before {
+  margin-right: 18px;
+  color: var(--text-faint);
+  content: "·";
+}
+
+/* The hint is for the first look; once the model has been turned it goes. */
+.viewer[data-moved] .viewer-hint {
+  opacity: 0;
+  transform: translate(-50%, 8px);
+  transition:
+    opacity 0.6s,
+    transform 0.6s var(--lifted);
+}
+
+.viewer-status {
+  bottom: 70px;
+  color: var(--text);
+}
+
+/* The comments: a sheet of glass beside the model. */
+.viewer-comments {
+  position: absolute;
+  top: var(--top);
+  right: var(--gap);
+  bottom: var(--gap);
+  z-index: 4;
+  display: grid;
+  grid-template-rows: auto minmax(0, 1fr);
+  width: var(--panel);
+  overflow: hidden;
+  border-radius: 22px;
+}
+
+.viewer-comments__title {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  margin: 0;
+  padding: 18px 20px 12px;
+  font: 600 16px / 1.2 var(--font);
+}
+
+.viewer-comments__title svg {
+  width: 17px;
+  height: 17px;
+}
+
+.viewer-comments .comments {
+  align-content: start;
+  gap: 10px;
+  max-height: none;
+  padding: 0 14px 18px;
+}
+
+.viewer-comments__quiet {
+  margin: 0;
+  padding: 0 20px;
+  color: var(--text-faint);
+}
+
+/* In the comments every button is a pill, like every other button here, and a thread's buttons
+   start under the start of its text. */
+.viewer-comments .prefs-button {
+  padding: 0 14px;
+  border-radius: 999px;
+}
+
+.viewer-comments .comment-thread {
+  padding: 12px;
+  border-radius: 16px;
+}
+
+.viewer-comments .comments__actions--thread {
+  padding-left: 0;
+}
+
+.viewer-comments textarea {
+  border-radius: 12px;
+}
+
+/* The bar to drag the comments sheet by; only a phone has the sheet. */
+.viewer-comments__grip {
+  display: none;
+}
+
+/* The card a link opens with. */
+.viewer-link__scrim {
+  position: fixed;
+  inset: 0;
+  z-index: 10;
+  display: grid;
+  place-items: center;
+  padding: 24px;
+  background: rgb(0 0 0 / 40%);
+  -webkit-backdrop-filter: blur(10px);
+  backdrop-filter: blur(10px);
+  animation: viewer-fade 0.3s both;
+}
+
+.viewer-link {
+  display: grid;
+  gap: 12px;
+  width: min(460px, 100%);
+  padding: 28px 28px 22px;
+  border-radius: 24px;
+  animation: viewer-rise 0.6s var(--lifted) both;
+}
+
+.viewer-link h2 {
+  margin: 0 0 2px;
+  font: 600 22px / 1.25 var(--font);
+  text-wrap: balance;
+}
+
+.viewer-link p {
+  margin: 0;
+  color: var(--text-dim);
+}
+
+.viewer-link .viewer-link__quiet {
+  color: var(--text-faint);
+  font-size: 13px;
+}
+
+.viewer-link__name {
+  display: grid;
+  gap: 6px;
+  margin-top: 6px;
+  color: var(--text-dim);
+  font-size: 13px;
+}
+
+.viewer-link__name input {
+  padding: 9px 12px;
+  border: 1px solid var(--line);
+  border-radius: 12px;
+  background: var(--surface-control);
+  color: var(--text);
+  font: inherit;
+  font-size: 14px;
+}
+
+.viewer-link__problem {
+  color: var(--fail);
+}
+
+.viewer-link__actions {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+  gap: 8px;
+  margin-top: 10px;
+}
+
+.viewer-link__actions .viewer-pill:not(.viewer-get) {
+  background: transparent;
+}
+
+.viewer-link__actions .viewer-pill:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* Opening: a quiet line while the model is copied and built. */
+.viewer-opening {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 16px;
+  color: var(--text-dim);
+}
+
+.viewer-opening__bar {
+  width: 200px;
+  height: 2px;
+  border-radius: 2px;
+  background:
+    linear-gradient(90deg, transparent, #fff, transparent) 0 0 / 40% 100% no-repeat
+    rgb(255 255 255 / 10%);
+  animation: viewer-busy 1.2s linear infinite;
+}
+
+.viewer-fatal {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  max-width: 34em;
+  margin: auto;
+  color: var(--fail);
+  text-align: center;
+}
+
+/* No model open: what this page is, and the way to Bezier. */
+.viewer-home {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-content: center;
+  justify-items: center;
+  gap: 18px;
+  padding: 24px;
+  text-align: center;
+}
+
+.viewer-home h1 {
+  margin: 0;
+  padding-bottom: 0.1em;
+  background: var(--silver);
+  -webkit-background-clip: text;
+  background-clip: text;
+  color: transparent;
+  font:
+    700 clamp(34px, 5vw, 56px) / 1.05 "Archivo Brand",
+    var(--font);
+  font-stretch: 112%;
+  text-wrap: balance;
+  animation: viewer-rise 0.9s var(--lifted) both;
+}
+
+.viewer-home p {
+  max-width: 32em;
+  margin: 0;
+  color: var(--text-dim);
+  font-size: 16px;
+  line-height: 1.55;
+  animation: viewer-rise 0.9s 0.08s var(--lifted) both;
+}
+
+.viewer-home .viewer-get {
+  margin-top: 8px;
+  animation: viewer-rise 0.9s 0.16s var(--lifted) both;
+}
+
+/* Arriving: the model comes up out of the dark, then the glass around it. */
+.viewer[data-state="model"] .viewer-stage {
+  animation: viewer-arrive 1.1s var(--lifted) both;
+}
+
+.viewer[data-state="model"] .viewer-top > *,
+.viewer[data-state="model"] .viewer-comments,
+.viewer[data-state="model"] .viewer-hint,
+.viewer[data-state="model"] > .viewcube {
+  animation: viewer-rise 0.8s var(--lifted) both;
+}
+
+.viewer[data-state="model"] > .viewcube {
+  animation-delay: 0.3s;
+}
+
+.viewer[data-state="model"] .viewer-top__end {
+  animation-delay: 0.08s;
+}
+
+.viewer[data-state="model"] .viewer-comments {
+  animation-delay: 0.16s;
+}
+
+.viewer[data-state="model"] .viewer-hint {
+  animation-delay: 0.6s;
+}
+
+@keyframes viewer-arrive {
+  from {
+    opacity: 0;
+    transform: scale(0.97);
+  }
+}
+
+@keyframes viewer-rise {
+  from {
+    opacity: 0;
+    translate: 0 10px;
+  }
+}
+
+@keyframes viewer-fade {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes viewer-busy {
+  from {
+    background-position: -60% 0;
+  }
+
+  to {
+    background-position: 160% 0;
+  }
+}
+
+/* Phones: the comments become a sheet under the model. */
+@media (max-width: 760px) {
+  .viewer {
+    --gap: 10px;
+    --top: 62px;
+  }
+
+  /* The floor under the comments too; the canvas reaches as far above the top as the comments
+     cover below, so the model sits in the middle of the free part. */
+  .viewer .viewer-stage {
+    inset: -46% 0 0 0;
+  }
+
+  .viewer-comments {
+    top: auto;
+    left: var(--gap);
+    width: auto;
+    height: 50%;
+    grid-template-rows: auto auto minmax(0, 1fr);
+    transition: height 0.45s var(--lifted);
+  }
+
+  .viewer-comments[data-sheet="low"] {
+    height: 12%;
+  }
+
+  .viewer-comments[data-sheet="high"] {
+    height: 86%;
+  }
+
+  /* While a finger drags it, the sheet follows at once. */
+  .viewer-comments[style] {
+    transition: none;
+  }
+
+  .viewer-comments__grip {
+    display: grid;
+    place-items: center;
+    width: 100%;
+    height: 26px;
+    padding: 0;
+    border: 0;
+    background: none;
+    cursor: grab;
+    touch-action: none;
+  }
+
+  .viewer-comments__grip span {
+    width: 40px;
+    height: 5px;
+    border-radius: 3px;
+    background: var(--text-dim);
+  }
+
+  .viewer-comments__title {
+    padding-top: 6px;
+  }
+
+  .viewer-title {
+    padding-right: 14px;
+  }
+
+  .viewer-title__from,
+  .viewer-get small,
+  .viewer-hint {
+    display: none;
+  }
+
+  .viewer-pill {
+    padding: 0 14px;
+  }
+
+  .viewer-top__end .viewer-anchor .viewer-pill {
+    width: 42px;
+    gap: 0;
+    padding: 0;
+    justify-content: center;
+    font-size: 0;
+  }
+
+  .viewer > .viewcube {
+    top: calc(var(--top) + 34px);
+    right: 52px;
+  }
+
+  .viewer-status {
+    left: 50%;
+    bottom: calc(46% + 10px);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .viewer[data-state="model"] .viewer-stage,
+  .viewer[data-state="model"] .viewer-top > *,
+  .viewer[data-state="model"] .viewer-comments,
+  .viewer[data-state="model"] .viewer-hint,
+  .viewer[data-state="model"] > .viewcube,
+  .viewer-home h1,
+  .viewer-home p,
+  .viewer-home .viewer-get,
+  .viewer-link,
+  .viewer-link__scrim,
+  .viewer-opening__bar {
+    animation: none;
+  }
+
+  .viewer-pill,
+  .viewer[data-moved] .viewer-hint {
+    transition: none;
+  }
+}

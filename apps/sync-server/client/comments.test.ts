@@ -56,6 +56,12 @@ test('the model takes comments and answers, and leaves out what does not fit', (
   const [thread] = threads(doc);
   assert.equal(thread?.root.resolved, true);
   assert.equal(thread?.replies[0]?.text, 'Made it 3 mm.');
+  // Where its face was, so it can go with the face; a broken vector is left out, the rest stays.
+  const anchor = { ref: 'F:extrude-1:end', point: [1, 2, 3], origin: [0, 0, 3], normal: [0, 0, 1] };
+  doc = apply(comment(6, 'On the lid.', { anchor })) ?? doc;
+  assert.deepEqual(doc.comments.at(-1)?.anchor, anchor);
+  doc = apply(comment(7, 'Odd one.', { anchor: { point: [1, 2, 3], origin: [0, 'x', 0] } })) ?? doc;
+  assert.deepEqual(doc.comments.at(-1)?.anchor, { point: [1, 2, 3] });
   // Read back from a checkpoint, field by field.
   assert.deepEqual(commentsCodec.decode(commentsCodec.encode(doc)), doc);
 });

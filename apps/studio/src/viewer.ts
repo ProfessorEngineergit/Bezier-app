@@ -1,6 +1,6 @@
 /**
  * The viewer: a link someone shared, opened in a browser (app.bezier-cad.xyz). It shows the model
- * and its comments, and nothing to build with: no rails, no projects, no workspaces, no film.
+ * and its comments, and nothing to build with: its own page (`viewer/ViewerApp.tsx`), not the editor.
  * Working on a project is the app's (Get Bezier). Decided once, before the link is taken out of
  * the address (`takeLinkFromAddress`); the desktop app is never the viewer.
  */

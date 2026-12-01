@@ -29,7 +29,7 @@ import { ContactPrompt } from './ContactPrompt.js';
 import { useCollabProject } from './collab/use-collab-project.js';
 import { EdgeGizmo } from './EdgeGizmo.js';
 import { EditorOverlays } from './EditorOverlays.js';
-import { faceToolTarget } from './face-tool-target.js';
+import { faceToolTarget, lookAndMove } from './face-tool-target.js';
 import { HistorySidebar } from './HistorySidebar.js';
 import { FeatureInspector, PickedRefs } from './Inspector.js';
 import { ItemsPanel } from './ItemsPanel.js';
@@ -70,7 +70,7 @@ import { TransformControls } from './TransformControls.js';
 import { cuedSketches } from './timelapse-script.js';
 import { useActivity } from './use-activity.js';
 import { useAnalysisPanels } from './use-analysis-panels.js';
-import { areaPicked, bodiesPicked, useBodies } from './use-bodies.js';
+import { bodiesPicked, useBodies } from './use-bodies.js';
 import { useBodyFolders } from './use-body-folders.js';
 import { useBootstrap } from './use-bootstrap.js';
 import { useCancelBuild } from './use-cancel-build.js';
@@ -125,7 +125,8 @@ export function App() {
   const [selectedRefs, setSelectedRefs] = useState<readonly StableRef[]>([]);
   const [gizmoAnchor, setGizmoAnchor] = useState<Vec3 | null>(null);
   const [gizmoFrame, setGizmoFrame] = useState<EdgeFrame | null>(null);
-  const [moveMode, setMoveMode] = useState(false);
+  const [moveWanted, setMoveMode] = useState(false);
+  const [looking, moveMode] = lookAndMove(sessionRef.current, moveWanted);
   const [measureMode, setMeasureMode] = useState(false);
   const tasksRef = useRef<TasksHandle | null>(null);
   const analysis = useAnalysisPanels(tasksRef);
@@ -241,6 +242,7 @@ export function App() {
     setSelectedRefs,
     setSelectedFeature,
     say,
+    setMoveMode,
   });
   // Read through a ref so the rail handler is not rebuilt on every pick.
   const bodiesRef = useRef(bodies);
@@ -619,7 +621,7 @@ export function App() {
   const railCategory = cue === null ? category : cue.category;
   const railLabels = prefs.showLabels && (railCategory === null || railCategory === 'sketch');
   const rail = leftRailFor(railCategory, guard, settings.section !== null, sketchCommands.chosen);
-  const { extrudeRef, edgeTreatment } = faceToolTarget(moveMode, selectedRefs, document);
+  const { extrudeRef, edgeTreatment } = faceToolTarget(moveMode || looking, selectedRefs, document);
   const activeSketchTool = sketchCommands.activeCommand;
   const activeInspection = inspectionMode(measureMode, settings.section);
   const steps = stepProps(selectedFeature, setSelectedFeature, {
@@ -728,9 +730,7 @@ export function App() {
           setSelectedFeature(null);
           pick(ref, additive, point);
         }}
-        onAreaSelect={(faces, additive) =>
-          setSelectedRefs(areaPicked(filter, view?.bodies ?? [], selectedRefs, faces, additive))
-        }
+        onAreaSelect={(...area) => bodies.selectArea(filter, ...area)}
         onPickPlane={mode.pickPlane}
         onPickFace={mode.pickFace}
         onSelectBody={

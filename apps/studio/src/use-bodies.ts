@@ -30,6 +30,8 @@ interface BodiesDeps {
   /** The history step the inspector shows: cleared when a body is picked, set for a new tool. */
   setSelectedFeature: (id: FeatureId | null) => void;
   say: (msg: string) => void;
+  /** Move opens on its own once whole bodies are picked, as a double click on one does. */
+  setMoveMode: (on: boolean) => void;
 }
 
 const NO_BODIES: readonly BodySummary[] = [];
@@ -90,6 +92,28 @@ export function areaPicked(
 }
 
 /**
+ * The bodies a marquee took whole: every face of the body that is drawn (`shown`) was taken or has
+ * its middle inside (`centred`), or, with the Bodies filter, any body it touched. Faces with no
+ * triangles of their own (a sliver, a seam of an imported mesh) are never drawn, so they never
+ * keep a body out; and a corner reaching past the rectangle does not either.
+ */
+export function wholeBodiesIn(
+  bodies: readonly BodySummary[],
+  filter: string,
+  faces: readonly StableRef[],
+  centred: readonly StableRef[] = [],
+  shown?: ReadonlySet<string>,
+): readonly BodySummary[] {
+  if (filter === 'bodies') return bodiesPicked(bodies, faces);
+  const taken = new Set([...faces, ...centred].map(formatRef));
+  return bodies.filter((body) => {
+    if (body.hidden) return false;
+    const drawn = body.faces.map(formatRef).filter((f) => shown === undefined || shown.has(f));
+    return drawn.length > 0 && drawn.every((f) => taken.has(f));
+  });
+}
+
+/**
  * World bounding box of some displayed faces, from the mesh. Only used for placement (a duplicate
  * beside its original, a split through the middle), where tessellation error does not matter.
  */
@@ -125,6 +149,7 @@ export function useBodies({
   setSelectedRefs,
   setSelectedFeature,
   say,
+  setMoveMode,
 }: BodiesDeps) {
   const bodies = view?.bodies ?? NO_BODIES;
   const bodiesRef = useRef(bodies);
@@ -159,19 +184,17 @@ export function useBodies({
       const body = bodies.find((candidate) => candidate.key === key);
       if (body === undefined || body.hidden) return;
       setSelectedFeature(null);
-      if (!additive) {
-        setSelectedRefs(body.faces);
-        return;
-      }
       const faces = new Set(body.faces.map(formatRef));
-      const touched = selectedRefs.some((ref) => faces.has(formatRef(ref)));
-      setSelectedRefs(
-        touched
+      const touched = additive && selectedRefs.some((ref) => faces.has(formatRef(ref)));
+      const next = !additive
+        ? body.faces
+        : touched
           ? selectedRefs.filter((ref) => !faces.has(formatRef(ref)))
-          : [...selectedRefs, ...body.faces],
-      );
+          : [...selectedRefs, ...body.faces];
+      setSelectedRefs(next);
+      setMoveMode(next.length > 0);
     },
-    [bodies, selectedRefs, setSelectedRefs, setSelectedFeature],
+    [bodies, selectedRefs, setSelectedRefs, setSelectedFeature, setMoveMode],
   );
 
   /** Picks several bodies at once (a folder's); added to the selection when `additive`. */
@@ -181,9 +204,34 @@ export function useBodies({
         .filter((body) => keys.includes(body.key) && !body.hidden)
         .flatMap((body) => body.faces);
       setSelectedFeature(null);
-      setSelectedRefs(additive ? [...selectedRefs, ...faces] : faces);
+      const next = additive ? [...selectedRefs, ...faces] : faces;
+      setSelectedRefs(next);
+      setMoveMode(next.length > 0);
     },
-    [bodies, selectedRefs, setSelectedRefs, setSelectedFeature],
+    [bodies, selectedRefs, setSelectedRefs, setSelectedFeature, setMoveMode],
+  );
+
+  /**
+   * A marquee drag: what it covered (`areaPicked`). When it took a body whole, that body is the
+   * selection and Move opens, so a drag over a part is ready to move it; faces of other bodies the
+   * rectangle only partly took stay out, or they would be moved along.
+   */
+  const selectArea = useCallback(
+    (
+      filter: string,
+      faces: readonly StableRef[],
+      additive: boolean,
+      centred: readonly StableRef[] = [],
+    ) => {
+      const drawn = view?.display?.faceRefs.flatMap((ref) =>
+        ref === null ? [] : [formatRef(ref)],
+      );
+      const whole = wholeBodiesIn(bodies, filter, faces, centred, drawn && new Set(drawn));
+      const taken = whole.length === 0 ? faces : whole.flatMap((body) => body.faces);
+      setSelectedRefs(areaPicked(filter, bodies, selectedRefs, taken, additive));
+      setMoveMode(whole.length > 0);
+    },
+    [bodies, view, selectedRefs, setSelectedRefs, setMoveMode],
   );
 
   const setBodyVisible = useCallback(
@@ -695,6 +743,7 @@ export function useBodies({
   return {
     history,
     itemsProps,
+    selectArea,
     command,
     addCombine,
     addSplit,
